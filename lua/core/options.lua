@@ -33,40 +33,39 @@ vim.opt.tabstop = 4 -- 设置显示 Tab 的宽度为 4
 
 -- 剪贴板不自动同步的决定（及 why）在 init.lua 顶部
 
--- + 寄存器的 provider 按环境选，分支顺序即优先级。设了 g:clipboard，nvim 就不再自动探测。
+-- + 寄存器：复制一律走 OSC 52，不按环境变量选 provider。
 --
--- tmux 内的复制交给 tmux。`load-buffer -w` 存一份 buffer，再由 tmux 向此刻 attach 的客户端发
--- OSC 52。前提是 tmux ≥ 3.2，且 tmux.conf.local 里 set-clipboard on。
--- 不能按 SSH_* 来判断，因为 pane 的环境在它出生那一刻就定死了。session 在远端本地的 Ghostty
--- 里建好、之后从别的机器 ssh attach，旧 pane 里既没有 SSH_TTY 也没有 SSH_CONNECTION，nvim
--- 探测到 pbcopy，内容进的是远端自己的剪贴板。只有 tmux 知道此刻是谁 attach 着。-w 直达客户端
--- 不经 pane，pane 不在当前窗口也送得到。
--- 粘贴不用内建 tmux provider 的 `refresh-client -l`。Ghostty 的 clipboard-read 默认 ask，每次
--- 粘贴都弹框；终端没应答时拿到的只是 tmux 最新 buffer；over ssh 还有 50ms 的竞态。所以有
--- pbpaste 就用 pbpaste，本机行为不变；远端 Mac 上读到的是远端剪贴板，mac→远端方向走 Cmd-V。
--- 没有 pbpaste 的机器读 tmux 最新 buffer，<leader>y 过的和 copy-mode 复制的都能回贴。
+-- 剪贴板该落在用户眼前那台机器上，而只有此刻显示 nvim 的终端知道那是哪台。环境变量在 pane
+-- 出生时就定死了：Rex / tmux 的 pane 在 server 本机建好、之后从别的机器连进来，pane 里没有
+-- SSH_*，按环境猜会选中 pbcopy，内容进的是 server 的剪贴板。OSC 52 交给外层终端处理：
+-- Ghostty 直写；tmux 需 set-clipboard on（tmux.conf.local），再转给 attach 着的客户端；
+-- Rex 由 server 转给 client，写进 client 那台机器的剪贴板。
 --
--- ssh 但没有 tmux：复制走 OSC 52，终端直收。粘贴读 unnamed 寄存器，不发 OSC 52 查询，查询
--- 没应答会阻塞到超时。
---
--- 其余情况交给 nvim 默认探测，本机就是 pbcopy/pbpaste。
-if vim.env.TMUX then
-	local copy = { "tmux", "load-buffer", "-w", "-" }
-	local paste = vim.fn.executable("pbpaste") == 1 and { "pbpaste" } or { "tmux", "save-buffer", "-" }
-	vim.g.clipboard = {
-		name = "tmux-copy",
-		copy = { ["+"] = copy, ["*"] = copy },
-		paste = { ["+"] = paste, ["*"] = paste },
-	}
-elseif vim.env.SSH_TTY or vim.env.SSH_CONNECTION then
-	local osc52 = require("vim.ui.clipboard.osc52")
-	local function paste_fallback() return { vim.fn.getreg('"', 1, true), vim.fn.getregtype('"') } end
-	vim.g.clipboard = {
-		name = "osc52-copy",
-		copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
-		paste = { ["+"] = paste_fallback, ["*"] = paste_fallback },
-	}
+-- 粘贴读 nvim 所在机器的系统剪贴板，命令和探测顺序照 nvim 内置 provider；没有图形剪贴板
+-- （无桌面的 Linux server）时读 unnamed 寄存器。远程连进来时读到的是 server 的剪贴板，
+-- 眼前那台机器的剪贴板用终端自己的粘贴（Cmd-V、Rex prefix ]），nvim 按 bracketed paste 接收。
+-- 不发 OSC 52 查询：Rex 不应答，nvim 会卡到 10 秒超时；终端肯应答时也多半每次弹框确认，
+-- 因为查询能让终端里任何程序（包括远程 host 上的）读走剪贴板。
+-- https://discord.com/channels/1546797889009881158/1568511121323991141
+local osc52 = require("vim.ui.clipboard.osc52")
+local function has(cmd) return vim.fn.executable(cmd) == 1 end
+local paste
+if has("pbpaste") then
+	paste = { "pbpaste" }
+elseif vim.env.WAYLAND_DISPLAY and has("wl-paste") then
+	paste = { "wl-paste", "--no-newline" }
+elseif vim.env.DISPLAY and has("xsel") then
+	paste = { "xsel", "-o", "-b" }
+elseif vim.env.DISPLAY and has("xclip") then
+	paste = { "xclip", "-o", "-selection", "clipboard" }
+else
+	paste = function() return { vim.fn.getreg('"', 1, true), vim.fn.getregtype('"') } end
 end
+vim.g.clipboard = {
+	name = "osc52-copy",
+	copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
+	paste = { ["+"] = paste, ["*"] = paste },
+}
 
 -- 行号颜色在 tokyonight on_highlights 中统一设置
 
