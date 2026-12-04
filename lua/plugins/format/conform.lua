@@ -60,29 +60,10 @@ return {
 		config = function(_, opts)
 			local conform = require("conform")
 
-			-- ts/js: Deno 项目用 deno fmt，其余用 oxfmt（Prettier 100% 一致的 Rust formatter）
-			local function pick_js_formatter(bufnr)
-				local deno_root = vim.fs.root(bufnr, { "deno.json", "deno.jsonc", "deno.lock" })
-				if deno_root then
-					return { "deno_fmt" }
-				end
-				return { "oxfmt" }
-			end
-
-			-- markdown: 项目显式声明 .mdformat.toml 时走 mdformat（opt-in，由项目自行决定
-			-- 是否需要 pymdown / MDX / admonition 等扩展的安全格式化），否则默认 oxfmt。
-			-- 作用域随 .mdformat.toml 位置下沉：放 docs/ 下只影响 docs/；放项目根则全仓库。
-			-- 安装：uv tool install mdformat --with mdformat-mkdocs --with mdformat-gfm --with mdformat-frontmatter
-			-- mdformat 缺失时跳过 fmt（不降级到 oxfmt），以免破坏项目已声明要保留的语法。
-			local function pick_md_formatter(bufnr)
-				if vim.fs.root(bufnr, { ".mdformat.toml" }) then
-					if vim.fn.executable("mdformat") == 1 then
-						return { "mdformat" }
-					end
-					return {}
-				end
-				return { "oxfmt" }
-			end
+			-- 仓库声明的 formatter 优先，否则用默认（tools/repo_formatter.lua）。
+			-- mdformat 安装：uv tool install mdformat --with mdformat-mkdocs --with mdformat-gfm --with mdformat-frontmatter
+			local repo_first = require("tools.repo_formatter").picker
+			local js_repo = repo_first({ "dprint", "biome", "prettier", "deno_fmt" }, { "oxfmt" })
 
 			-- go: 仓库声明 `.golangci.{yml,yaml,toml}` 时走 `golangci-lint fmt`，按仓库
 			-- formatters 块（gofumpt / gci / golines / 自定义 import 分组）跑——保证
@@ -116,15 +97,15 @@ return {
 				sh = { "shfmt" },
 				bash = { "shfmt" },
 				zsh = { "shfmt" },
-				json = { "oxfmt" },
-				jsonc = { "oxfmt" },
-				yaml = { "oxfmt" },
-				markdown = pick_md_formatter,
-				typescript = pick_js_formatter,
-				typescriptreact = pick_js_formatter,
-				javascript = pick_js_formatter,
-				javascriptreact = pick_js_formatter,
-				toml = { "taplo" },
+				json = js_repo,
+				jsonc = js_repo,
+				yaml = repo_first({ "dprint", "prettier", "deno_fmt" }, { "oxfmt" }),
+				markdown = repo_first({ "dprint", "prettier", "mdformat", "deno_fmt" }, { "oxfmt" }),
+				typescript = js_repo,
+				typescriptreact = js_repo,
+				javascript = js_repo,
+				javascriptreact = js_repo,
+				toml = repo_first({ "dprint" }, { "taplo" }),
 				d2 = { "d2" },
 				terraform = { "tofu_fmt" },
 				["terraform-vars"] = { "tofu_fmt" },
@@ -143,7 +124,15 @@ return {
 					-- mdformat 默认校验 "格式化前后 HTML 渲染一致"，但歧义字符（列表中的裸 `*` 等）
 					-- 会被合法地转义触发误报。--no-validate 跳过该检查；MkDocs / MDX 扩展语法
 					-- 仍由对应插件正确保留。
-					mdformat = { prepend_args = { "--no-validate" } },
+					-- mdformat / deno_fmt：conform 内置没有 cwd；repo_formatter 靠 cwd 判断仓库是否声明。
+					mdformat = {
+						prepend_args = { "--no-validate" },
+						cwd = require("conform.util").root_file({ ".mdformat.toml" }),
+					},
+					deno_fmt = {
+						cwd = require("conform.util").root_file({ "deno.json", "deno.jsonc", "deno.lock" }),
+					},
+					[require("tools.repo_formatter").SKIP] = require("tools.repo_formatter").skip_formatter,
 					-- oxfmt 只认路径后缀不认 filetype，后缀对不上时补一个（tools/oxfmt_path.lua）。
 					oxfmt = {
 						args = function(_, ctx)
