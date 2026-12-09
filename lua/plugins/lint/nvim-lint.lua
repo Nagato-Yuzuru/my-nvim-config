@@ -104,21 +104,14 @@ return {
 				go = "go.mod",
 			}
 
-			-- actionlint 只对 GitHub Actions workflow 有意义；对普通 YAML 会
-			-- 误报（schema 对不上）。路径触发而非 LINTERS_BY_FT，并在首次
-			-- 命中时按需走 Mason 安装。
-			local function is_gh_workflow(bufnr)
-				local p = vim.api.nvim_buf_get_name(bufnr or 0)
-				if p == "" then
-					return false
-				end
-				return p:match("%.github/workflows/.*%.ya?ml$") ~= nil
-			end
+			-- jactionlint 只对 GitHub Actions 文件有意义；对普通 YAML 会误报（schema
+			-- 对不上）。路径触发而非 LINTERS_BY_FT（定义与路径判定见 tools/jactionlint.lua）。
+			local jactionlint = require("tools.jactionlint")
+			lint.linters.jactionlint = jactionlint.linter
 			-- ft 不限死 "yaml"：有些设置会把 workflow 文件识别为 yaml.xxx
-			-- 复合 ft；反正 is_gh_workflow() 已经收敛到正确路径，ft 只需要
-			-- 是 yaml 开头即可。
+			-- 复合 ft；路径判定已经收敛到正确文件，ft 只需要是 yaml 开头即可。
 			local function is_yaml_ft(ft) return ft == "yaml" or vim.startswith(ft or "", "yaml.") end
-			-- pint（cloudflare/pint）：Prometheus 规则文件 linter。同 actionlint——只对
+			-- pint（cloudflare/pint）：Prometheus 规则文件 linter。同 jactionlint——只对
 			-- "看起来是规则文件"的 yaml 有意义（groups: + expr:），对普通 yaml 会误报，
 			-- 故内容嗅探门控而非 LINTERS_BY_FT，首次命中时按需 Mason 安装（包名/二进制
 			-- 皆 prometheus-pint 的撞名规避见 tools/mason_ensure.lua 的 TOOL_MAP）。
@@ -193,25 +186,38 @@ return {
 			end
 
 			-- 条件 linter 描述符（同一策略曾手写两份：actionlint / pint）：
-			--   gate   per-buffer 适用性判定，返回 (ok, reason)
-			--   bin    PATH 探测的二进制名；tool  Mason 兜底安装用的 TOOL_MAP 键
-			--   linter try_lint 用的 linter 名；command/label/desc 生成 :XxxRun
+			--   gate       per-buffer 适用性判定，返回 (ok, reason)
+			--   bin        PATH 探测的二进制名
+			--   on_missing bin 缺失时的处置：Mason 兜底安装，或（非 Mason 工具）提示安装命令
+			--   linter     try_lint 用的 linter 名；command/label/desc 生成 :XxxRun
 			-- Mason 安装是异步的；try_lint 必须等二进制真的在 PATH 上才跑，否则首次
-			-- 命中会报 ENOENT——install_triggered 闩防重复 kick，装好后下一次 save/
-			-- InsertLeave 自动拉起 lint。
+			-- 命中会报 ENOENT——missing_handled 闩让 on_missing 每 session 只跑一次，
+			-- 装好后下一次 save/InsertLeave 自动拉起 lint。
 			-- swiftlint 故意不进此表：它是 setup 期一次性的"缺二进制就摘表键"（见上），
 			-- 与 per-buffer 谓词门控不是同一形状，硬塞进来是伪对称。
 			local conditional_linters = {
 				{
-					command = "ActionlintRun",
-					label = "actionlint",
-					linter = "actionlint",
-					tool = "actionlint",
-					bin = "actionlint",
-					desc = "Run actionlint on current buffer (if it's a GH workflow)",
+					command = "JactionlintRun",
+					label = "jactionlint",
+					linter = "jactionlint",
+					bin = jactionlint.BIN,
+					desc = "Run jactionlint on current buffer (if it's a GitHub Actions file)",
+					on_missing = function()
+						if vim.env.NO_AUTO_INSTALL == "1" then
+							return
+						end
+						vim.notify(
+							"[jactionlint] not found — GitHub Actions lint disabled.\nInstall:\n  "
+								.. jactionlint.INSTALL_HINT,
+							vim.log.levels.WARN
+						)
+					end,
 					gate = function(bufnr)
-						if not (is_yaml_ft(vim.bo[bufnr].filetype) and is_gh_workflow(bufnr)) then
-							return false, "not a gh-workflow yaml buffer"
+						if not is_yaml_ft(vim.bo[bufnr].filetype) then
+							return false, "not a yaml buffer"
+						end
+						if not jactionlint.is_target(vim.api.nvim_buf_get_name(bufnr)) then
+							return false, "not a GitHub Actions file (workflow / action.yml / dependabot.yml)"
 						end
 						return true, "gate passed"
 					end,
@@ -220,8 +226,8 @@ return {
 					command = "PintRun",
 					label = "pint",
 					linter = "prometheus_pint",
-					tool = "prometheus_pint",
 					bin = "prometheus-pint",
+					on_missing = function() mason_ensure.ensure_tool("prometheus_pint") end,
 					desc = "Run pint on current buffer (if it's a Prometheus rule file)",
 					gate = function(bufnr)
 						if not is_yaml_ft(vim.bo[bufnr].filetype) then
@@ -251,11 +257,11 @@ return {
 					return false, reason
 				end
 				if vim.fn.executable(entry.bin) ~= 1 then
-					if not entry.install_triggered then
-						mason_ensure.ensure_tool(entry.tool)
-						entry.install_triggered = true
+					if not entry.missing_handled then
+						entry.on_missing()
+						entry.missing_handled = true
 					end
-					return false, entry.bin .. " not on PATH (install triggered)"
+					return false, entry.bin .. " not on PATH"
 				end
 				lint.try_lint(entry.linter)
 				return true, "dispatched"
@@ -272,7 +278,7 @@ return {
 				end,
 			})
 
-			-- 手动触发命令（调试/强制跑一次用），由描述符生成：:ActionlintRun / :PintRun
+			-- 手动触发命令（调试/强制跑一次用），由描述符生成：:JactionlintRun / :PintRun
 			for _, entry in ipairs(conditional_linters) do
 				vim.api.nvim_create_user_command(entry.command, function()
 					local ok, reason = run_conditional(entry, 0)

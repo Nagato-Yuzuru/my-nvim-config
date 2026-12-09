@@ -167,13 +167,12 @@ local TOOL_MAP = {
 	hadolint = { bin = "hadolint", mason = "hadolint" },
 	golangcilint = { bin = "golangci-lint", mason = "golangci-lint" },
 	yamllint = { bin = "yamllint", mason = "yamllint" },
-	actionlint = { bin = "actionlint", mason = "actionlint" },
 	typstyle = { bin = "typstyle", mason = "typstyle" },
 	tflint = { bin = "tflint", mason = "tflint" },
 	-- pint（cloudflare/pint）Prometheus 规则 linter：Mason 包名 prometheus-pint
 	-- （裸 `pint` 是 PHP 的 Laravel Pint），装出来的二进制也叫 prometheus-pint，天然
 	-- 避开撞名。不进 LINTERS_BY_FT：只对规则文件有意义，内容门控在 plugins/lint/
-	-- nvim-lint.lua（同 actionlint），首次命中时经 ensure_tool 兜底安装。
+	-- nvim-lint.lua，首次命中时经 ensure_tool 兜底安装。
 	prometheus_pint = { bin = "prometheus-pint", mason = "prometheus-pint" },
 	selene = { bin = "selene", mason = "selene" },
 }
@@ -222,8 +221,8 @@ local LINTERS_BY_FT = {
 	-- 匹配）。provider ruleset 需项目里 .tflint.hcl + 手动 `tflint --init`；基础规则免配。
 	terraform = { "tflint" },
 	-- yamllint 跑风格/缩进/重复 key 检查；schema 校验由 yamlls 负责。
-	-- actionlint 只对 .github/workflows/* 有意义（懂 expr / needs / matrix），
-	-- 不放在这里自动跑，由 plugins/lint/nvim-lint.lua 里按路径触发。
+	-- GitHub Actions 文件的 jactionlint 不在这里：非 Mason 工具，且只对特定路径
+	-- 有意义，由 plugins/lint/nvim-lint.lua 按路径触发。
 	yaml = { "yamllint" },
 	-- swiftlint 由 mise 提供（不在 TOOL_MAP，不走 Mason）；activation 由
 	-- plugins/lint/nvim-lint.lua 按 executable 门控——缺失时不挂，免得每次 lint
@@ -377,8 +376,8 @@ end
 ---@return table<string, string[]>
 function M.get_linters_by_ft() return vim.deepcopy(LINTERS_BY_FT) end
 
--- 按工具名按需安装（供需要"路径触发"的工具使用，如 actionlint 仅在
--- .github/workflows/* 下才想装）
+-- 按工具名按需安装（供按路径/内容触发的工具使用，如 prometheus-pint 仅对
+-- 规则文件才想装）
 ---@param name string TOOL_MAP key
 function M.ensure_tool(name) ensure_tools({ name }, TOOL_MAP) end
 
