@@ -777,14 +777,14 @@ nmap ,gd <Action>(Compare.SameVersion)
 " mirrors it in the editor.
 nmap ,gx <Action>(Git.ResolveConflicts)
 nmap ,G <Action>(Vcs.QuickListPopupAction)
+" ,gB needs the Git Scope plugin, since IDEA's own gutter base is fixed at HEAD.
+" Accepted difference: Git Scope draws a separate marker layer, so ]c/[c, ,gp
+" and ,gr still compare against HEAD.
+nmap ,gB <Action>(ActivateGitScopeToolWindow)
 " nvim-only, deliberately unbound because no equivalent action exists:
 "   ,gs  stage/unstage hunk toggle. The IDE has no hunk-level stage action ID;
 "        Git.Stage.Add works on whole files and does not toggle. Use the stage
 "        button in the gutter toolbar, or the Commit tool window (<leader>vc).
-"   ,gB  switch the gutter diff base. IDEA's gutter always compares against
-"        HEAD or the index and the base cannot be changed. For a one-off
-"        comparison against an arbitrary ref use <leader>vD in the Views
-"        section.
 "   ,do  mini-diff overlay. The IDE's gutter popup already covers previewing.
 " File history lives at <leader>vH in the Views section, mirroring diffview.
 
