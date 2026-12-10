@@ -9,7 +9,7 @@
 --   1. rtp = 本仓 + .deps 测试依赖（不加载 lazy.nvim / 用户配置——测的是
 --      lua/tools/* 的自有逻辑，不是整套配置）
 --   2. .deps 自举：mini.test / deleft.vim 按 lazy-lock.json 的 commit 克隆
---      （与 lazy 同一事实源，lock 更新后这里自动对齐）；python/go treesitter
+--      （与 lazy 同一事实源，lock 更新后这里自动对齐）；python/go/rust treesitter
 --      parser 从钉死 tag 的 grammar 源码编译（测试只要 .so，不需要
 --      nvim-treesitter 的 query / 安装器）
 --   3. 每个 test case 的 child process 也用本文件启动（见 tests/helpers.lua）
@@ -53,11 +53,12 @@ local function ensure_plugin(name, url)
 	return dir
 end
 
--- wrap.lua 的 treesitter 剥壳要真 parser：lua 用 nvim 自带的，python/go 从
--- grammar 源码编译。产物文件名含 tag，tag 升级后旧 .so 自动作废重编。
+-- wrap.lua、todo_macro 要真 parser：lua 用 nvim 自带的，其余从 grammar
+-- 源码编译。产物文件名含 tag，tag 升级后旧 .so 自动作废重编。
 local PARSERS = {
 	python = { url = "https://github.com/tree-sitter/tree-sitter-python", tag = "v0.25.0", scanner = true },
 	go = { url = "https://github.com/tree-sitter/tree-sitter-go", tag = "v0.25.0" },
+	rust = { url = "https://github.com/tree-sitter/tree-sitter-rust", tag = "v0.24.2", scanner = true },
 }
 
 local function ensure_parser(lang, spec)
