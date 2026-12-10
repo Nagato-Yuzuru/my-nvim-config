@@ -13,6 +13,9 @@ let maplocalleader = ","
 set incsearch
 set notimeout
 set timeoutlen=5000
+" Vim in AI chat prompt inputs (Air, AI Assistant), opt-in since 2.48.0/2.49.0.
+" `+=` keeps the python,debug defaults.
+set ideaeditor+=chat
 
 " === Plugins ===
 " Two groups, split by whether the plugin needs a Marketplace install. Names
