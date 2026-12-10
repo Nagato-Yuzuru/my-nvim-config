@@ -999,6 +999,9 @@ map [F [M
 " silently. They never both fire.
 nmap ]c <Action>(VcsShowNextChangeMarker)<Action>(NextDiff)
 nmap [c <Action>(VcsShowPrevChangeMarker)<Action>(PreviousDiff)
+" ]t/[t (next/prev TODO) are nvim-only: the IDE has no such action, so use
+" <leader>vt. TODO patterns are mirrored by hand from
+" lua/plugins/ui/todo-comments.lua.
 
 " Known gaps in the diff viewer (not diagnosed and not being chased
 " because the situation is rare): the PSI-backed keys ]f/[f, ]F/[F, af/if/aF

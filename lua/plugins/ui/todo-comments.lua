@@ -27,23 +27,53 @@ local function jump_wrap(up)
 	vim.notify("No todo comments in buffer", vim.log.levels.WARN)
 end
 
+-- IDEA 的 TODO 模式（Settings → Editor → TODO）照这张表手工镜像。
+-- IDEA 的 TODO 那条多一个 `|^todo$`：Rust 插件靠它收录 todo 宏。
+local keywords = {
+	FIX = { icon = " ", color = "error", alt = { "FIXME", "BUG", "FIXIT", "ISSUE" } },
+	-- "todo" 只用来把 Rust todo 宏归到 TODO
+	TODO = { icon = " ", color = "info", alt = { "todo" } },
+	HACK = { icon = " ", color = "warning" },
+	WARN = { icon = " ", color = "warning", alt = { "WARNING", "XXX" } },
+	PERF = { icon = " ", color = "hint", alt = { "OPTIM", "PERFORMANCE", "OPTIMIZE" } },
+	NOTE = { icon = " ", color = "hint", alt = { "INFO" } },
+	TEST = { icon = "⏲ ", color = "test", alt = { "TESTING", "PASSED", "FAILED" } },
+}
+
+-- 注释里只认大写关键词，所以不用上游的 KEYWORDS（它含 "todo"）
+local STRICT_TAGS = {}
+for name, spec in pairs(keywords) do
+	for _, tag in ipairs({ name, unpack(spec.alt or {}) }) do
+		if tag == tag:upper() then
+			table.insert(STRICT_TAGS, tag)
+		end
+	end
+end
+table.sort(STRICT_TAGS, function(a, b) return #a > #b or (#a == #b and a < b) end)
+
 return {
 	"folke/todo-comments.nvim",
 	event = { "BufReadPost", "BufNewFile" },
 	dependencies = { "nvim-lua/plenary.nvim" },
+	-- comments_only 会筛掉 Rust todo 宏（它是代码），这里让它也算注释。
+	-- 依赖插件内部 API，同 jump_wrap。
+	config = function(_, opts)
+		local hl = require("todo-comments.highlight")
+		local is_comment = hl.is_comment
+		hl.is_comment = function(buf, row, col)
+			local r = is_comment(buf, row, col)
+			if not r and require("tools.todo_macro").at(buf, row, col) then
+				return true
+			end
+			return r
+		end
+		require("todo-comments").setup(opts)
+	end,
 	opts = {
 		signs = true, -- 在行号栏显示图标
 		sign_priority = 8,
 		merge_keywords = true,
-		keywords = {
-			FIX = { icon = " ", color = "error", alt = { "FIXME", "BUG", "FIXIT", "ISSUE" } },
-			TODO = { icon = " ", color = "info" },
-			HACK = { icon = " ", color = "warning" },
-			WARN = { icon = " ", color = "warning", alt = { "WARNING", "XXX" } },
-			PERF = { icon = " ", color = "hint", alt = { "OPTIM", "PERFORMANCE", "OPTIMIZE" } },
-			NOTE = { icon = " ", color = "hint", alt = { "INFO" } },
-			TEST = { icon = "⏲ ", color = "test", alt = { "TESTING", "PASSED", "FAILED" } },
-		},
+		keywords = keywords,
 		highlight = {
 			multiline = true, -- 跨行
 			before = "", -- 只高亮关键词及之后内容
@@ -56,8 +86,11 @@ return {
 			-- 散文/代码（如 vim.log.levels.WARN）”的唯一信号——去掉冒号要求
 			-- 会让高亮承诺 panel 兑现不了的东西。
 			-- 组结构有约定：highlight.match 取 \1 当高亮跨度、\2 当关键词名，
-			-- 所以 (scope) 段必须用 %( ) 非捕获组
-			pattern = [[.*<((KEYWORDS)%(\(.{-1,}\))?)\s*:]],
+			-- 所以 (scope) 段必须用 %( ) 非捕获组。第二条匹配 Rust todo 宏。
+			pattern = {
+				([[.*<((%s)%%(\(.{-1,}\))?)\s*:]]):format(table.concat(STRICT_TAGS, "|")),
+				[=[.*<((todo)!)\s*[([{]]=],
+			},
 			comments_only = true, --  只在“注释”里识别（依赖 treesitter）
 			max_line_len = 400,
 			exclude = {}, -- 可排除 filetype，比如 "markdown"
@@ -80,7 +113,8 @@ return {
 				-- 不加 --ignore-case：最终过滤是 highlight.match（\C 敏感），
 				-- rg 忽略大小写只会捞进必被复筛掉的行
 			},
-			pattern = [[\b(KEYWORDS)(\([^)]*\))?\s*:]], -- ripgrep 预过滤；与 highlight.pattern 同构
+			-- ripgrep 预过滤；与 highlight.pattern 同构
+			pattern = [=[\b(KEYWORDS)(\([^)]*\))?\s*:|\btodo!\s*[(\[{]]=],
 		},
 	},
 	-- 心智模型："Search 用 picker / View 用 panel"，所以两个键各管一边：
