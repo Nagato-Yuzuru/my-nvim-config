@@ -270,7 +270,7 @@ local CA_PRELUDE = [[
 	NS = vim.api.nvim_create_namespace("golangci_fix_test")
 	function REQUEST(row0)
 		return GF.code_actions({
-			textDocument = { uri = vim.uri_from_bufnr(BUF) },
+			textDocument = { uri = vim.uri.from_buf(BUF) },
 			range = { start = { line = row0, character = 0 }, ["end"] = { line = row0, character = 0 } },
 			context = { diagnostics = {}, only = { "quickfix" } },
 		})
@@ -291,7 +291,7 @@ T["code_actions"]["fresh diagnostic on cursor line yields quickfix with clean ed
 	eq(child.lua_get("ACTIONS[1].title"), "Fix: use run [whitespace]")
 	eq(child.lua_get("ACTIONS[1].kind"), "quickfix")
 	-- 发给 client 的 edit 只含 range+newText（orig 是内部校验字段，不得外泄）
-	eq(child.lua_get("ACTIONS[1].edit.changes[vim.uri_from_bufnr(BUF)]"), {
+	eq(child.lua_get("ACTIONS[1].edit.changes[vim.uri.from_buf(BUF)]"), {
 		{
 			range = { start = { line = 0, character = 5 }, ["end"] = { line = 0, character = 11 } },
 			newText = "run()",
@@ -377,7 +377,7 @@ local FIXALL_PRELUDE = CA_PRELUDE
 	.. [[
 	function REQUEST_ONLY(row0, only)
 		return GF.code_actions({
-			textDocument = { uri = vim.uri_from_bufnr(BUF) },
+			textDocument = { uri = vim.uri.from_buf(BUF) },
 			range = { start = { line = row0, character = 0 }, ["end"] = { line = row0, character = 0 } },
 			context = { diagnostics = {}, only = only },
 		})
@@ -407,7 +407,7 @@ T["fixAll"]["merges every fresh fix buffer-wide regardless of cursor range"] = f
 	eq(child.lua_get("#ACTIONS"), 1)
 	eq(child.lua_get("ACTIONS[1].kind"), "source.fixAll.golangci")
 	eq(child.lua_get("ACTIONS[1].title"), "Fix all golangci-lint issues (2)")
-	eq(child.lua_get("ACTIONS[1].edit.changes[vim.uri_from_bufnr(BUF)]"), {
+	eq(child.lua_get("ACTIONS[1].edit.changes[vim.uri.from_buf(BUF)]"), {
 		{
 			range = { start = { line = 0, character = 5 }, ["end"] = { line = 0, character = 11 } },
 			newText = "run()",
@@ -434,7 +434,7 @@ T["fixAll"]["edits are sorted by position even when diagnostics arrive out of or
 			ISSUE({ SuggestedFixes = { { TextEdits = { { Pos = 5, End = 11, NewText = B64("run()") } } } } }),
 		})
 		vim.diagnostic.set(NS, BUF, DIAGS)
-		EDITS = REQUEST_ONLY(0, { GF.FIXALL_KIND })[1].edit.changes[vim.uri_from_bufnr(BUF)]
+		EDITS = REQUEST_ONLY(0, { GF.FIXALL_KIND })[1].edit.changes[vim.uri.from_buf(BUF)]
 	]])
 	eq(child.lua_get("EDITS[1].newText"), "run()")
 	eq(child.lua_get("EDITS[2].newText"), "go()")
@@ -453,8 +453,8 @@ T["fixAll"]["overlapping fix is dropped whole, earlier one wins"] = function()
 		ACTION = REQUEST_ONLY(0, { GF.FIXALL_KIND })[1]
 	]])
 	eq(child.lua_get("ACTION.title"), "Fix all golangci-lint issues (1)")
-	eq(child.lua_get("#ACTION.edit.changes[vim.uri_from_bufnr(BUF)]"), 1)
-	eq(child.lua_get("ACTION.edit.changes[vim.uri_from_bufnr(BUF)][1].newText"), "y := run()")
+	eq(child.lua_get("#ACTION.edit.changes[vim.uri.from_buf(BUF)]"), 1)
+	eq(child.lua_get("ACTION.edit.changes[vim.uri.from_buf(BUF)][1].newText"), "y := run()")
 end
 
 T["fixAll"]["adjacent ranges do not count as overlap"] = function()
@@ -484,7 +484,7 @@ T["fixAll"]["only the first fix of a diagnostic is used (alternatives are exclus
 		ACTION = REQUEST_ONLY(0, { GF.FIXALL_KIND })[1]
 	]])
 	eq(child.lua_get("ACTION.title"), "Fix all golangci-lint issues (1)")
-	eq(child.lua_get("ACTION.edit.changes[vim.uri_from_bufnr(BUF)][1].newText"), "run()")
+	eq(child.lua_get("ACTION.edit.changes[vim.uri.from_buf(BUF)][1].newText"), "run()")
 end
 
 T["fixAll"]["stale fixes are excluded; no fresh fix means no fixAll action"] = function()

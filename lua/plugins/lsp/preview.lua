@@ -75,7 +75,7 @@ return {
 				vim.notify("goto-preview: LSP returned no URI for target — skipping preview", vim.log.levels.WARN)
 				return
 			end
-			local ok, bufnr = pcall(vim.uri_to_bufnr, target)
+			local ok, bufnr = pcall(vim.uri.to_buf, target)
 			if not ok or type(bufnr) ~= "number" then
 				vim.notify("goto-preview: cannot resolve URI to buffer: " .. tostring(target), vim.log.levels.WARN)
 				return

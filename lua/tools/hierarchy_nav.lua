@@ -45,7 +45,7 @@ end
 local function classify_location(loc, encoding)
 	local uri = loc.targetUri or loc.uri
 	local range = loc.targetSelectionRange or loc.range
-	local bufnr = vim.uri_to_bufnr(uri)
+	local bufnr = vim.uri.to_buf(uri)
 	vim.fn.bufload(bufnr)
 	local ok, parser = pcall(vim.treesitter.get_parser, bufnr, "go")
 	if not ok or not parser then

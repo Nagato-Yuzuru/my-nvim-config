@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Personal Neovim config: lazy.nvim, all-Lua, Neovim 0.12+ (native
+Personal Neovim config: lazy.nvim, all-Lua, Neovim 0.13+ (native
 `vim.lsp.enable()` + top-level `lsp/`).
 
 > CLAUDE.md holds only what a code comment can't: cross-file

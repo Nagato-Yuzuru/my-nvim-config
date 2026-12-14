@@ -69,15 +69,16 @@ vim.g.clipboard = {
 
 -- 行号颜色在 tokyonight on_highlights 中统一设置
 
--- yank 高亮：Neovim 从不默认启用，需要自己接 TextYankPost + vim.hl.on_yank()
+-- yank 高亮：Neovim 从不默认启用，需要自己接 TextYankPost + vim.hl.hl_op()
 -- （同 runtime example_init.lua 的建议做法）
 vim.api.nvim_create_autocmd("TextYankPost", {
 	group = vim.api.nvim_create_augroup("UserYankHighlight", { clear = true }),
-	callback = function() vim.hl.on_yank() end,
+	callback = function() vim.hl.hl_op() end,
 })
 
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
+vim.g.loaded_nvim_dir_plugin = 1
 
 -- filetype detection 归语言域：plugins/lang/<x>.lua 经 tools/lang_registry 注册，
 -- init.lua 在 lazy.setup() 之后统一 apply（单点 vim.filetype.add，见 lang_registry
