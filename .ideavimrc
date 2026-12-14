@@ -1101,3 +1101,5 @@ sethandler <A-W> a:ide
 "                  Nearest IdeaVim analogue is ae/ie from textobj-entire.
 "   an/in ]n/[n    nvim builtins (treesitter node select, Visual-only jumps,
 "   ]N/[N          :help v_an). The IDE equivalent is <A-w>/<A-W> above.
+"   Q/gQ ]Q/[Q     nvim 0.13 multicursor toggle, restore, and next/prev cursor
+"                  jumps (]C/[C belong to anyclass / @class.outer).

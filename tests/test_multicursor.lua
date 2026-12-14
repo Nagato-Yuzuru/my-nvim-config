@@ -1,7 +1,8 @@
 -- lua/tools/multicursor.lua 的端到端行为测试（Neovim 0.13 原生 nvim.multicursor）。
--- 全程通过 child.type_keys 走真实主循环与 CmdAtom 广播，覆盖词匹配、Visual 子串/单字符/
--- UTF-8、跳过/回退、全选同行多命中、跨短行纵列克隆与反向收缩、自由光标与旋转（含 ]C/[C
--- 碰撞隔离）、以及 <Esc> 清理与透传。
+-- 全程通过 child.type_keys / nvim_input_mouse 走真实主循环与 CmdAtom 广播，覆盖词匹配
+-- （原生 gn 广播）、Visual 子串/单字符/UTF-8、跳过/回退、全选同行多命中、跨短行纵列克隆与
+-- 反向收缩、原生 Q + ]Q/[Q 跳转（与 ]C/[C 隔离）、<A-LeftMouse> 点击打点，以及 <Esc> 清理、
+-- gQ 恢复与透传。
 
 local H = require("tests.helpers")
 local child, hooks = H.new_child()
@@ -93,40 +94,52 @@ T["<A-j><A-j><A-k> reverses direction and shrinks cursor count by 1"] = function
 	eq(buf(), { "!aaa", "!bbb", "ccc" })
 end
 
-T["<A-m> toggles cursor and <A-Right>/<A-Left> rotates without touching ]C/[C"] = function()
+T["builtin Q toggles cursor and ]Q/[Q jumps without touching ]C/[C"] = function()
 	setbuf({ "one", "two", "three" }, { 1, 0 })
 	child.lua([[
 		vim.keymap.set({ "n", "x", "o" }, "]C", function() error("must not invoke ]C") end, { buffer = true })
 		vim.keymap.set({ "n", "x", "o" }, "[C", function() error("must not invoke [C") end, { buffer = true })
 	]])
 
-	child.type_keys("<A-m>")
-	eq(mark_count(), 1)
-	child.type_keys("<A-m>")
-	eq(mark_count(), 0)
-
-	child.type_keys("<A-m>", "j", "<A-m>", "j")
+	child.type_keys("Q", "j", "Q", "j")
 	eq(mark_count(), 2)
 	eq(child.api.nvim_win_get_cursor(0), { 3, 0 })
 
-	child.type_keys("<A-Right>")
-	eq(child.api.nvim_win_get_cursor(0), { 1, 0 })
-	eq(mark_count(), 2)
-
-	child.type_keys("<A-Right>")
+	child.type_keys("[Q")
 	eq(child.api.nvim_win_get_cursor(0), { 2, 0 })
-	eq(mark_count(), 2)
 
-	child.type_keys("<A-Left>")
+	child.type_keys("[Q")
 	eq(child.api.nvim_win_get_cursor(0), { 1, 0 })
-	eq(mark_count(), 2)
 
-	child.type_keys("<A-Left>")
-	eq(child.api.nvim_win_get_cursor(0), { 3, 0 })
-	eq(mark_count(), 2)
+	child.type_keys("]Q")
+	eq(child.api.nvim_win_get_cursor(0), { 2, 0 })
+
+	-- Normal-mode <A-p> removes the cursor under primary (via 2Q) or previous cursor (via [C2Q).
+	child.type_keys("<A-p>")
+	eq(mark_count(), 1)
+	child.type_keys("<A-p>")
+	eq(mark_count(), 0)
+	eq(child.api.nvim_win_get_cursor(0), { 1, 0 })
 end
 
-T["<Esc> clears active cursors; when inactive clears hlsearch and feeds <Esc> through"] = function()
+T["<A-LeftMouse> toggles secondary cursor at click position without moving primary"] = function()
+	setbuf({ "hello world", "second line", "third line" }, { 1, 0 })
+	child.o.mouse = "nvchr"
+	-- Avoid back-to-back clicks being coalesced into <2-A-LeftMouse> double-click.
+	child.o.mousetime = 0
+
+	child.api.nvim_input_mouse("left", "press", "A", 0, 1, 2)
+	child.api.nvim_input_mouse("left", "release", "A", 0, 1, 2)
+	eq(mark_count(), 1)
+	eq(child.api.nvim_win_get_cursor(0), { 1, 0 })
+
+	child.api.nvim_input_mouse("left", "press", "A", 0, 1, 2)
+	child.api.nvim_input_mouse("left", "release", "A", 0, 1, 2)
+	eq(mark_count(), 0)
+	eq(child.api.nvim_win_get_cursor(0), { 1, 0 })
+end
+
+T["<Esc> clears active cursors (restorable via gQ); when inactive clears hlsearch and feeds <Esc> through"] = function()
 	setbuf({ "foo bar foo" }, { 1, 0 })
 	child.o.hlsearch = true
 	child.lua([[
@@ -138,11 +151,16 @@ T["<Esc> clears active cursors; when inactive clears hlsearch and feeds <Esc> th
 		end)
 	]])
 
-	child.type_keys("<A-m>")
+	child.type_keys("Q")
 	eq(child.lua_get("MC.has_cursors(0)"), true)
 	child.type_keys("<Esc>")
 	eq(child.lua_get("MC.has_cursors(0)"), false)
 	eq(child.lua_get("ESC_PASSTHROUGH"), 0)
+
+	child.type_keys("gQ")
+	eq(child.lua_get("MC.has_cursors(0)"), true)
+	child.type_keys("<Esc>")
+	eq(child.lua_get("MC.has_cursors(0)"), false)
 
 	child.type_keys("/foo<CR>")
 	eq(child.lua_get("vim.v.hlsearch"), 1)
