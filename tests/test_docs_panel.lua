@@ -109,6 +109,24 @@ T["re-pin reuses the panel window"] = function()
 	eq(child.lua_get("#vim.api.nvim_tabpage_list_wins(0)"), 2)
 end
 
+T["pinned panel survives :only and closes when targeted directly"] = function()
+	child.lua([[
+		DP.pin(HOVER())
+		PW = DP.panel_win()
+		vim.cmd("split")
+		EXTRA = vim.api.nvim_get_current_win()
+		vim.api.nvim_set_current_win(SRC)
+		vim.cmd("only")
+	]])
+	eq(child.lua_get("vim.api.nvim_win_is_valid(EXTRA)"), false)
+	eq(child.lua_get("DP.panel_win() == PW"), true)
+	eq(child.lua_get("vim.api.nvim_win_is_valid(PW)"), true)
+	eq(child.lua_get("vim.wo[PW].winpinned"), true)
+	eq(child.lua_get("PANEL_TEXT()"), "alpha doc")
+	child.lua([[vim.api.nvim_win_close(PW, true)]])
+	eq(child.lua_get("DP.panel_win()"), vim.NIL)
+end
+
 T["merge titles each client only when several answer"] = function()
 	eq(
 		child.lua_get([[DP.merge({ [1] = { result = { contents = "only" } }, [2] = { result = { contents = "" } } })]]),

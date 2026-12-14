@@ -70,7 +70,8 @@ local function ensure_panel()
 		wo.wrap, wo.linebreak, wo.breakindent = true, true, true
 		wo.conceallevel, wo.concealcursor = 2, ""
 		wo.number, wo.relativenumber, wo.signcolumn, wo.foldenable = false, false, "no", false
-		wo.winfixwidth = true
+		-- winpinned：主窗口 :only / <C-w>o 不关掉固定面板
+		wo.winfixwidth, wo.winpinned = true, true
 	end
 	return state.buf, win
 end
