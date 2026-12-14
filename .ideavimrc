@@ -413,7 +413,7 @@ nmap <Plug>(easymotion-prefix) <Nop>
 
 map <A-n> <Action>(SelectNextOccurrence)
 map <A-S-n> <Action>(SelectAllOccurrences)
-" <A-x> is matchSkipCursor on the multicursor.nvim side: skip the current match
+" <A-x> is match_skip on the Neovim side (lua/tools/multicursor.lua): skip the current match
 " and select the next one. IdeaVim's multiple-cursors emulation ships
 " <Plug>SkipOccurrence for this (see the multiple-cursors section of the
 " official emulated-plugins doc), so this goes through <Plug>, not <Action>.
