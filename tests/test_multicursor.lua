@@ -1,8 +1,10 @@
--- lua/tools/multicursor.lua 的端到端行为测试（Neovim 0.13 原生 nvim.multicursor）。
--- 全程通过 child.type_keys / nvim_input_mouse 走真实主循环与 CmdAtom 广播，覆盖词匹配
--- （原生 gn 广播）、Visual 子串/单字符/UTF-8、跳过/回退、全选同行多命中、跨短行纵列克隆与
--- 反向收缩、原生 Q + ]Q/[Q 跳转（与 ]C/[C 隔离）、<A-LeftMouse> 点击打点，以及 <Esc> 清理、
--- gQ 恢复与透传。
+-- lua/core/multicursor.lua 的端到端行为测试（Neovim 0.13 原生 nvim.multicursor）。
+-- 全程通过 child.type_keys / nvim_input_mouse 走真实主循环与 CmdAtom 广播，覆盖：
+--   * Normal 首次 <A-n> 仅选当前词（对齐 IDEA SelectNextOccurrence 与 #31 验收）、二次追加、单次 u 撤回；
+--   * Visual 子串 / 单字符 / UTF-8 多字节、跳过、LIFO 回退（含跳过后回退）、全选保视口原位；
+--   * 原生 Q 与 <A-n> 共存、{Visual}Q follow-mode 后 <A-j> 追加不平移、跨短行纵列克隆与反向收缩；
+--   * 退出 Visual 后换词起手不串旧会话、]Q/[Q 与 ]C/[C 隔离、<A-LeftMouse> 点击打点；
+--   * <Esc> 同按清光标与 hlsearch、gQ 恢复与无光标透传。
 
 local H = require("tests.helpers")
 local child, hooks = H.new_child()
@@ -11,7 +13,7 @@ local pre_restart = hooks.pre_case
 hooks.pre_case = function()
 	pre_restart()
 	child.lua([[
-		MC = require("tools.multicursor")
+		MC = require("core.multicursor")
 		MC.setup()
 	]])
 end
@@ -31,10 +33,10 @@ local function buf() return child.api.nvim_buf_get_lines(0, 0, -1, true) end
 
 local function mark_count() return #child.api.nvim_buf_get_extmarks(0, child.lua_get("MC.NS"), 0, -1, {}) end
 
-T["normal <A-n> matches whole word, edits all, and single u reverts atomically"] = function()
+T["normal <A-n> selects current word first; 2 presses edit first 2 matches and single u reverts"] = function()
 	setbuf({ "foo = 1", "foo_bar = 2", "foo = 3", "foo = 4" }, { 1, 0 })
 	child.type_keys("<A-n>", "<A-n>", "cBAR<Esc>")
-	eq(buf(), { "BAR = 1", "foo_bar = 2", "BAR = 3", "BAR = 4" })
+	eq(buf(), { "BAR = 1", "foo_bar = 2", "BAR = 3", "foo = 4" })
 	child.type_keys("u")
 	eq(buf(), { "foo = 1", "foo_bar = 2", "foo = 3", "foo = 4" })
 end
@@ -60,29 +62,59 @@ end
 
 T["<A-x> skips middle match"] = function()
 	setbuf({ "foo 1", "foo 2", "foo 3" }, { 1, 0 })
-	child.type_keys("<A-n>", "<A-x>", "cBAR<Esc>")
+	child.type_keys("<A-n>", "<A-n>", "<A-x>", "cBAR<Esc>")
 	eq(buf(), { "BAR 1", "foo 2", "BAR 3" })
 end
 
-T["<A-p> unselects most recently added match"] = function()
+T["<A-p> unselects most recently added match (LIFO including after <A-x>)"] = function()
 	setbuf({ "foo 1", "foo 2", "foo 3" }, { 1, 0 })
-	child.type_keys("<A-n>", "<A-n>", "<A-p>", "cBAR<Esc>")
+	child.type_keys("<A-n>", "<A-n>", "<A-n>", "<A-p>", "cBAR<Esc>")
 	eq(buf(), { "BAR 1", "BAR 2", "foo 3" })
+
+	child.type_keys("<Esc>")
+	setbuf({ "foo 1", "foo 2", "foo 3", "foo 4" }, { 1, 0 })
+	child.type_keys("<A-n>", "<A-n>", "<A-x>", "<A-n>", "<A-p>", "cBAR<Esc>")
+	eq(buf(), { "BAR 1", "foo 2", "BAR 3", "foo 4" })
 end
 
-T["<A-S-n> selects all matches including multiple on the same line"] = function()
+T["<A-S-n> selects all matches including same-line and keeps primary on current match"] = function()
 	setbuf({ "foo bar foo", "baz foo" }, { 1, 0 })
 	child.type_keys("<A-S-n>", "cQUX<Esc>")
 	eq(buf(), { "QUX bar QUX", "baz QUX" })
+
+	child.type_keys("<Esc>")
+	setbuf({ "-- 1", "foo a", "-- 3", "foo b", "-- 5", "foo c" }, { 2, 0 })
+	child.type_keys("<A-S-n>")
+	eq(child.api.nvim_win_get_cursor(0)[1], 2)
+	child.type_keys("cX<Esc>")
+	eq(buf(), { "-- 1", "X a", "-- 3", "X b", "-- 5", "X c" })
 end
 
-T["<A-j>/<A-k> preserves virtual col across short line and cascades insert"] = function()
+T["Q cursor survives subsequent <A-n> and edits together"] = function()
+	setbuf({ "foo 1", "bar", "foo 2", "foo 3" }, { 2, 0 })
+	child.type_keys("Q", "k", "<A-n>", "<A-n>", "cX<Esc>")
+	eq(buf(), { "X 1", "X", "X 2", "foo 3" })
+end
+
+T["leaving Visual and pressing <A-n> on another word starts fresh on new word"] = function()
+	setbuf({ "foo a", "foo b", "bar c", "bar d", "foo e" }, { 1, 0 })
+	child.type_keys("<A-n>", "<A-n>", "<Esc>", "j0", "<A-n>", "<A-n>", "cZ<Esc>")
+	eq(buf(), { "Z a", "foo b", "Z c", "Z d", "foo e" })
+end
+
+T["<A-j>/<A-k> preserves curswant across short line and reverses cleanly"] = function()
 	setbuf({ "abcdef", "x", "abcdef" }, { 1, 4 })
 	child.type_keys("<A-j>", "<A-j>")
 	eq(child.api.nvim_win_get_cursor(0), { 3, 4 })
 	eq(mark_count(), 2)
 	child.type_keys("iZ<Esc>")
 	eq(buf(), { "abcdZef", "Zx", "abcdZef" })
+
+	child.type_keys("<Esc>")
+	setbuf({ "abcdef", "x", "abcdef" }, { 1, 4 })
+	child.type_keys("<A-j>", "<A-k>")
+	eq(mark_count(), 0)
+	eq(child.api.nvim_win_get_cursor(0), { 1, 4 })
 end
 
 T["<A-j><A-j><A-k> reverses direction and shrinks cursor count by 1"] = function()
@@ -92,6 +124,12 @@ T["<A-j><A-j><A-k> reverses direction and shrinks cursor count by 1"] = function
 	eq(child.api.nvim_win_get_cursor(0), { 2, 0 })
 	child.type_keys("i!<Esc>")
 	eq(buf(), { "!aaa", "!bbb", "ccc" })
+end
+
+T["{Visual}Q follow-mode followed by <A-j> appends cursor instead of shifting"] = function()
+	setbuf({ "abc", "abc", "abc", "abc", "abc" }, { 1, 0 })
+	child.type_keys("VjQ", "<A-j>", "iZ<Esc>")
+	eq(buf(), { "Zabc", "Zabc", "Zabc", "abc", "abc" })
 end
 
 T["builtin Q toggles cursor and ]Q/[Q jumps without touching ]C/[C"] = function()
@@ -114,7 +152,6 @@ T["builtin Q toggles cursor and ]Q/[Q jumps without touching ]C/[C"] = function(
 	child.type_keys("]Q")
 	eq(child.api.nvim_win_get_cursor(0), { 2, 0 })
 
-	-- Normal-mode <A-p> removes the cursor under primary (via 2Q) or previous cursor (via [C2Q).
 	child.type_keys("<A-p>")
 	eq(mark_count(), 1)
 	child.type_keys("<A-p>")
@@ -139,7 +176,7 @@ T["<A-LeftMouse> toggles secondary cursor at click position without moving prima
 	eq(child.api.nvim_win_get_cursor(0), { 1, 0 })
 end
 
-T["<Esc> clears active cursors (restorable via gQ); when inactive clears hlsearch and feeds <Esc> through"] = function()
+T["<Esc> clears active cursors and hlsearch together (restorable via gQ); when inactive feeds <Esc> through"] = function()
 	setbuf({ "foo bar foo" }, { 1, 0 })
 	child.o.hlsearch = true
 	child.lua([[
@@ -151,10 +188,12 @@ T["<Esc> clears active cursors (restorable via gQ); when inactive clears hlsearc
 		end)
 	]])
 
-	child.type_keys("Q")
+	child.type_keys("/foo<CR>", "Q")
+	eq(child.lua_get("vim.v.hlsearch"), 1)
 	eq(child.lua_get("MC.has_cursors(0)"), true)
 	child.type_keys("<Esc>")
 	eq(child.lua_get("MC.has_cursors(0)"), false)
+	eq(child.lua_get("vim.v.hlsearch"), 0)
 	eq(child.lua_get("ESC_PASSTHROUGH"), 0)
 
 	child.type_keys("gQ")

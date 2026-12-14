@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Personal Neovim config: lazy.nvim, all-Lua, Neovim 0.12+ (native
+Personal Neovim config: lazy.nvim, all-Lua, Neovim 0.13+ (native
 `vim.lsp.enable()` + top-level `lsp/`).
 
 > CLAUDE.md holds only what a code comment can't: cross-file
@@ -31,7 +31,7 @@ keymap/plugin change.
 | easymotion `<leader><leader>*`                                                                              | `lua/plugins/edit/motion.lua` (flash.nvim)                                                                                                                                                               |
 | `set peekaboo`                                                                                              | `lua/plugins/edit/registers.lua` (vim-peekaboo)                                                                                                                                                          |
 | `set quickscope` (f/F/t/T hints)                                                                            | `lua/plugins/edit/eyeliner.lua` — owns f/F/t/T; flash char mode is off                                                                                                                                   |
-| multi-cursor `<A-n>`/`<A-p>`/`<A-x>`                                                                        | `lua/plugins/edit/multi.lua`; engine in `lua/tools/multicursor.lua`                                                                                                                                      |
+| multi-cursor `<A-n>`/`<A-p>`/`<A-x>`                                                                        | `lua/core/multicursor.lua` (keymaps on builtin `nvim.multicursor`)                                                                                                                                       |
 | "Syntax-aware navigation & editing" (text objects + `]`/`[` bracket motions)                                | `lua/plugins/edit/textobjects.lua`. `set targets` / `set textobj-indent` are forbidden as of IdeaVim 2.46 — the `.ideavimrc` `FORBIDDEN:` notes carry the unblock conditions; recheck on IdeaVim upgrade |
 | Refactor `<leader>r*`                                                                                       | `lua/core/lsp.lua` (`LspAttach`) + `lua/plugins/edit/refactoring.lua` + `lua/plugins/lsp/inc-rename.lua`                                                                                                 |
 | Core navigation `g*`                                                                                        | `lua/core/lsp.lua` (`LspAttach`); `gr` is `lua/plugins/ui/trouble.lua`                                                                                                                                   |
