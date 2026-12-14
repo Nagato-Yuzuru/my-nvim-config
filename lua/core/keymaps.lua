@@ -38,14 +38,6 @@ map("v", "J", ":move '>+1<CR>gv=gv", o("Move selection down"))
 -- 向上移动选中文本
 map("v", "K", ":move '<-2<CR>gv=gv", o("Move selection up"))
 
--- Neovim 0.13 默认把 Q / v_Q 改绑为内核多光标；恢复 n_Q 重放上次录制宏（配合
--- lualine 的 last_reg 指示器），x_Q 置空防误触（edgy dock 内 buffer-local Q 优先）。
-map("n", "Q", function()
-	local reg = vim.fn.reg_recorded()
-	return reg == "" and "" or ("@" .. reg)
-end, { expr = true, silent = true, desc = "Replay last recorded macro" })
-map("x", "Q", "<Nop>", o("Disable builtin visual multicursor Q"))
-
 -- 格式化由 conform.nvim 负责（plugins/format/conform.lua，<leader>ff），不走
 -- vim.lsp.buf.format。
 
