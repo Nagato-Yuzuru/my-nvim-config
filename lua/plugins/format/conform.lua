@@ -171,7 +171,7 @@ return {
 					return { timeout_ms = 1000, lsp_fallback = true }
 				end,
 			}, opts or {}))
-			vim.o.formatexpr = "v:lua.require'conform'.formatexpr()"
+			vim.o.formatexpr = function() return require("conform").formatexpr() end
 
 			vim.api.nvim_create_user_command("FormatDisable", function(args)
 				if args.bang then
