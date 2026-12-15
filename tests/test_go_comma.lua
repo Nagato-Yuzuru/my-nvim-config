@@ -1,6 +1,6 @@
 -- ftplugin/go.lua 的 insert `,` 映射：普通 `,` 必须进 redo buffer（`.` 寄存器），
--- 否则 dot-repeat 与 multicursor.nvim 的插入回放（按 `.` 寄存器重放到其他光标）
--- 都会丢逗号；命中单返回值类型时仍包成 `(T, |)`。
+-- 否则单光标 dot-repeat 会丢掉逗号之前的内容（0.13 内建 nvim.multicursor 经 CmdAtom
+-- 重放插入输入，不走 `.` 寄存器）；命中单返回值类型时仍包成 `(T, |)`。
 
 local H = require("tests.helpers")
 local child, hooks = H.new_child()

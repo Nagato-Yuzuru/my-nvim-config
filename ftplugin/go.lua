@@ -39,8 +39,8 @@ vim.keymap.set("i", ",", function()
 	local result = unparenthesized_result_at_cursor()
 	-- 多行返回值类型（如裸 function_type 跨行）罕见，保守落原 `,`。
 	-- 普通 `,` 必须走 typeahead 真打出来：插入中途 nvim_buf_set_text 会截断 redo
-	-- buffer，`.` 寄存器丢掉逗号之前的内容——dot-repeat 和 multicursor.nvim（退出
-	-- 插入时按 `.` 寄存器回放到其他光标）都会少掉 `,`。
+	-- buffer，`.` 寄存器丢掉逗号之前的内容，破坏单光标 dot-repeat（原生 0.13
+	-- multicursor 则经由 CmdAtom 重放插入输入）。
 	-- "n" 防递归触发本映射；"i" 插到 typeahead 队首，快速连打 `,x` 不乱序。
 	if not result or select(1, result:range()) ~= select(3, result:range()) then
 		vim.api.nvim_feedkeys(",", "ni", false)
