@@ -90,16 +90,41 @@ T["<A-S-n> selects all matches including same-line and keeps primary on current 
 	eq(buf(), { "-- 1", "X a", "-- 3", "X b", "-- 5", "X c" })
 end
 
-T["Q cursor survives subsequent <A-n> and edits together"] = function()
-	setbuf({ "foo 1", "bar", "foo 2", "foo 3" }, { 2, 0 })
+T["non-matching Q cursors (different length and EOL) stay untouched; matching Q cursor edits"] = function()
+	-- EOL non-matching Q cursor must not swallow newline into next line.
+	setbuf({ "foo x", "ab", "zzz", "foo y" }, { 2, 1 })
+	child.type_keys("Q", "k0", "<A-n>", "<A-n>", "d")
+	eq(buf(), { " x", "ab", "zzz", " y" })
+
+	-- Different-length non-matching Q cursor stays intact (matching native Q + zq*gv + cX),
+	-- and unselected later matches stay untouched.
+	child.type_keys("<Esc>")
+	setbuf({ "foo x", "barbaz", "foo y", "foo z" }, { 2, 0 })
 	child.type_keys("Q", "k", "<A-n>", "<A-n>", "cX<Esc>")
-	eq(buf(), { "X 1", "X", "X 2", "foo 3" })
+	eq(buf(), { "X x", "barbaz", "X y", "foo z" })
+
+	-- Q cursor placed on an actual match participates in the edit alongside <A-n>.
+	child.type_keys("<Esc>")
+	setbuf({ "foo 0", "barbaz", "foo 1", "foo 2", "foo 3" }, { 1, 0 })
+	child.type_keys("Q", "j", "Q", "j", "<A-n>", "<A-n>", "cX<Esc>")
+	eq(buf(), { "X 0", "barbaz", "X 1", "X 2", "foo 3" })
+end
+
+T["selection cursor lands at match end so l/e extends forward and <A-n> re-seeds cleanly"] = function()
+	setbuf({ "foo.b", "foo.b", "foo.c" }, { 1, 0 })
+	child.type_keys("<A-n>", "ll", "<A-n>", "cZ<Esc>")
+	eq(buf(), { "Z", "Z", "foo.c" })
+
+	child.type_keys("<Esc>")
+	setbuf({ "foo.a", "foo.b", "foo.c" }, { 1, 0 })
+	child.type_keys("<A-n>", "<A-n>", "ee", "cZ<Esc>")
+	eq(buf(), { "Z", "Z", "foo.c" })
 end
 
 T["leaving Visual and pressing <A-n> on another word starts fresh on new word"] = function()
 	setbuf({ "foo a", "foo b", "bar c", "bar d", "foo e" }, { 1, 0 })
 	child.type_keys("<A-n>", "<A-n>", "<Esc>", "j0", "<A-n>", "<A-n>", "cZ<Esc>")
-	eq(buf(), { "Z a", "foo b", "Z c", "Z d", "foo e" })
+	eq(buf(), { "foo a", "foo b", "Z c", "Z d", "foo e" })
 end
 
 T["<A-j>/<A-k> preserves curswant across short line and reverses cleanly"] = function()
@@ -126,10 +151,20 @@ T["<A-j><A-j><A-k> reverses direction and shrinks cursor count by 1"] = function
 	eq(buf(), { "!aaa", "!bbb", "ccc" })
 end
 
-T["{Visual}Q follow-mode followed by <A-j> appends cursor instead of shifting"] = function()
+T["{Visual}Q follow-mode followed by <A-j> appends and <A-k> shrinks cleanly"] = function()
 	setbuf({ "abc", "abc", "abc", "abc", "abc" }, { 1, 0 })
 	child.type_keys("VjQ", "<A-j>", "iZ<Esc>")
 	eq(buf(), { "Zabc", "Zabc", "Zabc", "abc", "abc" })
+
+	child.type_keys("<Esc>")
+	setbuf({ "abc 1", "abc 2", "abc 3", "abc 4" }, { 2, 0 })
+	child.type_keys("VjQ", "<A-k>", "i!<Esc>")
+	eq(buf(), { "abc 1", "!abc 2", "abc 3", "abc 4" })
+
+	child.type_keys("<Esc>")
+	setbuf({ "abc 1", "abc 2", "abc 3", "abc 4" }, { 2, 0 })
+	child.type_keys("VjQ", "<A-k>", "<A-k>", "i!<Esc>")
+	eq(buf(), { "!abc 1", "!abc 2", "abc 3", "abc 4" })
 end
 
 T["builtin Q toggles cursor and ]Q/[Q jumps without touching ]C/[C"] = function()

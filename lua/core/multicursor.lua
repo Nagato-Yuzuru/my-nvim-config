@@ -3,7 +3,7 @@
 --   * <A-LeftMouse> -> <C-LeftMouse> (avoids macOS Ctrl+Click right-click)
 --   * ]Q / [Q       -> ]C / [C       (keeps ]C/[C for @class.outer jumps)
 --   * <A-n>/<A-S-n>/<A-x>/<A-p>      (.ideavimrc incremental word/selection match)
---   * <A-j>/<A-k>                    (.ideavimrc vertical caret clone via 1Qj / 2q=k2Q)
+--   * <A-j>/<A-k>                    (.ideavimrc vertical caret clone via 1Qj / 2Qk2Q)
 --   * <Esc>                          (clear cursors + nohlsearch / passthrough)
 --
 -- Single source of truth for cursor positions is the "nvim.multicursor" extmark
@@ -24,6 +24,7 @@ local esc_key = vim.keycode("<Esc>")
 
 ---@class McPick
 ---@field pattern string Vim regex matching the needle
+---@field anchored_pat string Cursor-anchored (\%#) Vim regex for native `gn` cascade
 ---@field char_len integer UTF-8 character count of needle
 ---@field byte_len integer Byte length of needle
 ---@field pos McPos 0-based start of current primary match
@@ -123,8 +124,10 @@ local function active_pick(buf)
 	return p
 end
 
--- Park vcur back at start_col via trailing `o` so extmarks never drift right
--- across multi-step Visual <A-n>/<A-x>/<A-p> or interactive <Esc>.
+-- Select via cursor-anchored `\%#` + native `gn` so only cursors actually
+-- standing on a match receive a Visual selection (non-matching Q cursors stay
+-- untouched, matching native `zq*gv` semantics) and cursors land at selection
+-- end `'>` so `l`/`e` extend forward naturally.
 ---@param buf integer
 ---@param p McPick
 ---@param pos McPos
@@ -142,8 +145,8 @@ local function select_at(buf, p, pos, byte_len, marks_to_keep)
 	local last_char_off = vim.str_byteindex(slice, "utf-32", p.char_len - 1)
 	p.end_col0 = pos[2] + last_char_off
 	p.tick = vim.b[buf].changedtick
-	local keys = p.char_len <= 1 and "v" or ("v%dlo"):format(p.char_len - 1)
-	vim.api.nvim_feedkeys(keys, "ni", false)
+	vim.fn.setreg("/", p.anchored_pat)
+	vim.api.nvim_feedkeys("gn", "ni", false)
 end
 
 ---@param buf integer
@@ -176,7 +179,9 @@ local function start_normal_pick(buf)
 	if w == "" then
 		return nil
 	end
-	local pat = "\\V\\C\\<" .. vim.fn.escape(w, "\\") .. "\\>"
+	local esc = vim.fn.escape(w, "\\")
+	local pat = "\\V\\C\\<" .. esc .. "\\>"
+	local anchored = "\\V\\C\\%#\\<" .. esc .. "\\>"
 	local cur = vim.api.nvim_win_get_cursor(0)
 	local cur_lnum, cur_col = cur[1], cur[2]
 	-- matchbufline rejects buf 0 (E158); always pass explicit bufnr.
@@ -186,6 +191,7 @@ local function start_normal_pick(buf)
 		if on_cur or after_cur then
 			local p = {
 				pattern = pat,
+				anchored_pat = anchored,
 				char_len = vim.fn.strchars(w),
 				byte_len = #m.text,
 				pos = { m.lnum - 1, m.byteidx },
@@ -207,8 +213,10 @@ local function start_visual_pick(buf)
 	if not text or not start_pos then
 		return nil
 	end
+	local esc = vim.fn.escape(text, "\\")
 	local p = {
-		pattern = "\\V\\C" .. vim.fn.escape(text, "\\"),
+		pattern = "\\V\\C" .. esc,
+		anchored_pat = "\\V\\C\\%#" .. esc,
 		char_len = vim.fn.strchars(text),
 		byte_len = #text,
 		pos = start_pos,
@@ -372,9 +380,21 @@ function M.remove_cursor()
 	end
 end
 
+---@param buf integer
+---@param lnum integer 1-based line number
+---@param vcol integer 1-based virtual column
+---@return integer 0-based byte col
+local function col_at_vcol(buf, lnum, vcol)
+	local line = vim.api.nvim_buf_get_lines(buf, lnum - 1, lnum, false)[1] or ""
+	local c = vim.fn.virtcol2col(0, lnum, vcol) - 1
+	return #line == 0 and 0 or math.max(0, math.min(c, #line - 1))
+end
+
 -- Stateless expr mapping: `1Qj`/`1Qk` natively disables `'follow'` (e.g. after
 -- {Visual}Q) and relies on Vim's own curswant across shorter intermediate lines;
--- reversing onto an existing mark runs `2q=<move>2Q` to shrink cleanly.
+-- when stepping back from a leading edge (`tgt_has and not behind_has`),
+-- `2Q<move>2Q` drops any coincident mark from {Visual}Q, disables `'follow'`,
+-- and removes the target mark to shrink cleanly.
 ---@param dir 1|-1
 ---@return fun(): string
 local function line_step(dir)
@@ -382,18 +402,20 @@ local function line_step(dir)
 	return function()
 		local buf = vim.api.nvim_get_current_buf()
 		local prefix = vim.fn.mode() ~= "n" and "<Esc>" or ""
-		local cur = vim.api.nvim_win_get_cursor(0)
-		local lnum, col0 = cur[1], cur[2]
+		local lnum = vim.api.nvim_win_get_cursor(0)[1]
+		local line_count = vim.api.nvim_buf_line_count(buf)
 		local target = lnum + dir
-		if target < 1 or target > vim.api.nvim_buf_line_count(buf) then
+		if target < 1 or target > line_count then
 			return prefix
 		end
-		local line = vim.api.nvim_buf_get_lines(buf, target - 1, target, false)[1] or ""
 		local vcol = math.min(vim.fn.winsaveview().curswant + 1, 0x7fffffff)
-		local c = vim.fn.virtcol2col(0, target, vcol) - 1
-		local tgt_col0 = #line == 0 and 0 or math.max(0, math.min(c, #line - 1))
-		if find_extmark(buf, target - 1, tgt_col0) and not find_extmark(buf, lnum - 1, col0) then
-			return prefix .. "2q=" .. move .. "2Q"
+		local tgt_has = find_extmark(buf, target - 1, col_at_vcol(buf, target, vcol)) ~= nil
+		local behind = lnum - dir
+		local behind_has = behind >= 1
+			and behind <= line_count
+			and find_extmark(buf, behind - 1, col_at_vcol(buf, behind, vcol)) ~= nil
+		if tgt_has and not behind_has then
+			return prefix .. "2Q" .. move .. "2Q"
 		end
 		return prefix .. "1Q" .. move
 	end
@@ -411,6 +433,24 @@ function M.setup()
 	set({ "n", "x" }, "<A-j>", line_step(1), { expr = true, desc = "MC: Add Cursor Down" })
 	set({ "n", "x" }, "<A-k>", line_step(-1), { expr = true, desc = "MC: Add Cursor Up" })
 	set("n", "<Esc>", M.esc, { desc = "MC: Clear Cursors / nohlsearch" })
+
+	-- Strip the cursor anchor `\%#` from @/ after leaving Visual mode (scheduled
+	-- strictly after the synchronous CmdAtom cascade finishes) so `n`/`N` work.
+	vim.api.nvim_create_autocmd("ModeChanged", {
+		group = vim.api.nvim_create_augroup("UserMulticursorSearch", { clear = true }),
+		pattern = "v:*",
+		callback = function()
+			vim.schedule(function()
+				if vim.fn.mode() == "v" then
+					return
+				end
+				local pat = vim.fn.getreg("/")
+				if pat:find("\\%#", 1, true) then
+					vim.fn.setreg("/", (pat:gsub("\\%%#", "", 1)))
+				end
+			end)
+		end,
+	})
 end
 
 return M
