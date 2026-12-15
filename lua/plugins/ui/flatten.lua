@@ -83,7 +83,7 @@ return {
 					-- 直接 return），故不设 once：:q 因未保存失败后重试仍受保护。
 					-- :close 不触发 QuitPre，罕见路径，接受 edgy 兜底。
 					vim.api.nvim_create_autocmd("QuitPre", {
-						buffer = bufnr,
+						buf = bufnr,
 						callback = function()
 							for _, win in ipairs(vim.api.nvim_list_wins()) do
 								local b = vim.api.nvim_win_get_buf(win)

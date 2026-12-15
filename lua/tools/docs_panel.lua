@@ -58,7 +58,7 @@ local function ensure_panel()
 		pcall(vim.treesitter.start, buf, "markdown")
 		api.nvim_create_autocmd("BufWipeout", {
 			group = group,
-			buffer = buf,
+			buf = buf,
 			callback = function() state.buf = nil end,
 		})
 		state.buf = buf

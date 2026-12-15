@@ -298,12 +298,12 @@ return {
 				local group = vim.api.nvim_create_augroup("UserMinimapPreview_" .. bufnr, { clear = true })
 				vim.api.nvim_create_autocmd({ "CursorMoved", "WinEnter" }, {
 					group = group,
-					buffer = bufnr,
+					buf = bufnr,
 					callback = function() preview:show_auto() end,
 				})
 				vim.api.nvim_create_autocmd({ "BufLeave", "WinLeave" }, {
 					group = group,
-					buffer = bufnr,
+					buf = bufnr,
 					callback = function() preview:close() end,
 				})
 			end,

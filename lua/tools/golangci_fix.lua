@@ -227,7 +227,7 @@ end
 ---@param params lsp.CodeActionParams
 ---@return lsp.CodeAction[]
 function M.code_actions(params)
-	local bufnr = vim.uri_to_bufnr(params.textDocument.uri)
+	local bufnr = vim.uri.to_buf(params.textDocument.uri)
 	if not vim.api.nvim_buf_is_loaded(bufnr) then
 		return {}
 	end

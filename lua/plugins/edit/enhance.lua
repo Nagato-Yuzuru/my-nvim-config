@@ -19,7 +19,7 @@ return {
 	-- auto-nohlsearch：lua/core/hlsearch.lua 用 vim.on_key 原生实现（搜索完成后
 	-- 停止移动就自动关高亮，再次 n/N/*/# 等又打开）。
 
-	-- yank 高亮由 core/options.lua 的 TextYankPost + vim.hl.on_yank() 提供
+	-- yank 高亮由 core/options.lua 的 TextYankPost + vim.hl.hl_op() 提供
 	-- （Neovim 并无默认行为），无需 vim-highlightedyank。
 	{
 		-- 长期使用自己的 fork：上游 setup() 在 Linux 上按 fcitx/ibus 白名单否决，
