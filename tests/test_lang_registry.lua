@@ -128,26 +128,24 @@ T["list probe: any-of semantics"] = function()
 	eq(R.enabled_lsp_servers(), { external = { "any_ls" }, in_process = {} })
 end
 
-T["function probe: deferred, never run by the registry"] = function()
+T["function probe: enabled ungated, handed out as a gate, never run by the registry"] = function()
 	local R = fresh()
 	local calls = 0
 	local probe = function()
 		calls = calls + 1
-		return true
+		return false
 	end
-	R.register("x", { lsp = { lazy_ls = { probe = probe }, lazy_inproc = { probe = probe, in_process = true } } })
-	eq(R.enabled_lsp_servers(), { external = {}, in_process = {} })
-	eq(R.deferred_lsp_servers(), {
-		{ name = "lazy_inproc", probe = probe, in_process = true },
-		{ name = "lazy_ls", probe = probe, in_process = false },
-	})
+	R.register("x", { lsp = { gated_ls = { probe = probe }, bin_ls = { probe = "sh" } } })
+	eq(R.enabled_lsp_servers(), { external = { "bin_ls", "gated_ls" }, in_process = {} })
+	eq(R.lsp_gates(), { gated_ls = probe })
 	eq(calls, 0)
 end
 
-T["deferred list excludes eagerly decidable servers"] = function()
+T["function probe on an in_process server fails loud"] = function()
 	local R = fresh()
-	R.register("x", { lsp = { always_ls = {}, bin_ls = { probe = "sh" } } })
-	eq(R.deferred_lsp_servers(), {})
+	expect_error(function()
+		R.register("x", { lsp = { srv = { probe = function() return true end, in_process = true } } })
+	end, "cannot have a function probe")
 end
 
 T["in_process servers are routed to their own list"] = function()

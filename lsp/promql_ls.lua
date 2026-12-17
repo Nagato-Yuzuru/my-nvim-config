@@ -17,14 +17,15 @@
 -- LSP。
 --
 -- 不在 mason（Go 二进制，go install），故不进 tools/mason_ensure.lua 的 LSP_TOOLS；
--- 由 core/lsp.lua 按 tools/promql_toolchain.is_installed() 探测后 enable。
+-- tools/promql_toolchain.is_installed() 探测通过才启动（注册在 plugins/lang/promql.lua）。
 --
 -- root_dir：本文件**不**声明 root_markers——散 .promql 文件没有有意义的项目根，
--- 一律走 single-file 模式。lsp_root.apply_safe_defaults 只包装声明了 root_markers
--- 的 server（见 tools/lsp_root.lua），故 promql_ls 既不拿 root_dir 也不拿
--- cmd_with_safe_cwd 沙箱。这是安全的：那套 cwd 沙箱是给 ruff/ty/lua_ls 这类"无
--- workspace 就爬 cwd"的 server 兜底的，而 promql-langserver 只解析 buffer 内容、
--- 不扫文件系统，从 $HOME 起也不会把家目录树纳入辖区。
+-- 一律走 single-file 模式。lsp_root.apply_safe_defaults 只给声明了 root_markers
+-- 的 server 解析 root、包 cmd_with_safe_cwd 沙箱（见 tools/lsp_root.lua），
+-- promql_ls 两样都不拿，只拿一个放行探测用的 root_dir。这是安全的：那套 cwd
+-- 沙箱是给 ruff/ty/lua_ls 这类"无 workspace 就爬 cwd"的 server 兜底的，而
+-- promql-langserver 只解析 buffer 内容、不扫文件系统，从 $HOME 起也不会把家
+-- 目录树纳入辖区。
 return {
 	cmd = { "promql-langserver" },
 	filetypes = { "promql" },

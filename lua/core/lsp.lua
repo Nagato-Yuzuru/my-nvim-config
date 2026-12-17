@@ -155,62 +155,26 @@ end
 --      因 external_owner = "rustaceanvim" 被自动剔除）
 --   2. language plane：tools/lang_registry.lua（plugins/lang/<x>.lua 顶层注册的
 --      PATH / 工具链探测系 server + 进程内 server）
--- 探测不过的不 enable——缺后端时不挂、不刷 client-quit；装好后重启一次 nvim 生效
--- （探测结果由各工具链模块缓存，session 内不做热重载，场景不值得）。
-
--- 外部进程 server 的 enable：统一为"未自定义 root_dir"的 server 注入散文件/
--- $HOME-safe 行为——没 marker 命中时走 single-file（on_dir(nil)）+ cmd cwd 钉到
--- cache 空目录，防 ruff/ty/lua_ls 这类服务器把 $HOME 当 fallback workspace。
--- 自定义了 root_dir 的（denols / oxlint / tsc 的互斥逻辑）会被跳过。
----@param names string[]
-local function enable_external(names)
-	require("tools.lsp_root").apply_safe_defaults(names)
-	vim.lsp.enable(names)
-end
-
--- 函数探测的 server 等它的 filetype 首次出现才探测、通过才 enable（为什么推迟见
--- lang_registry 的 LangLspSpec.probe）。在 FileType 回调里 enable 仍会挂上触发它
--- 的那个 buffer：vim.lsp.enable 在 did_filetype() 为真时自己补发一轮 FileType。
----@param server LangDeferredLsp
-local function enable_on_first_filetype(server)
-	local function enable()
-		if not server.probe() then
-			return
-		end
-		if server.in_process then
-			vim.lsp.enable(server.name)
-		else
-			enable_external({ server.name })
-		end
-	end
-	local filetypes = (vim.lsp.config[server.name] or {}).filetypes
-	if not filetypes or #filetypes == 0 then
-		-- 没声明 filetypes 的 server 对所有 buffer 生效，没有"首次出现"可等
-		enable()
-		return
-	end
-	vim.api.nvim_create_autocmd("FileType", {
-		group = vim.api.nvim_create_augroup("UserLspDeferredEnable." .. server.name, { clear = true }),
-		pattern = filetypes,
-		once = true,
-		callback = enable,
-	})
-end
-
+-- 缺后端的 server 不启动、不刷 client-quit：executable 探测不过的不 enable；函数
+-- 探测（可能 fork 子进程）的照常 enable，探测挂成 root_dir 闸门，等它第一次要为
+-- 某个 buffer 启动时才跑（tools/lsp_root 的 M.gated）。两种都是装好后重启一次
+-- nvim 生效，session 内不做热重载，场景不值得。
 local function enable_servers()
 	local native_servers = require("tools.mason_ensure").lsp_servers_for_native_enable()
 	local registry = require("tools.lang_registry")
 	local lang_servers = registry.enabled_lsp_servers()
 
-	enable_external(vim.list_extend(vim.list_extend({}, native_servers), lang_servers.external))
+	-- 统一为所有"未自定义 root_dir"的外部进程 server 注入散文件/$HOME-safe 行为：
+	-- 没 marker 命中时走 single-file（on_dir(nil)）+ cmd cwd 钉到 cache 空目录，
+	-- 防 ruff/ty/lua_ls 这类服务器把 $HOME 当 fallback workspace。
+	-- 自定义了 root_dir 的（denols / oxlint / tsc 的互斥逻辑）会被跳过。
+	local external = vim.list_extend(vim.list_extend({}, native_servers), lang_servers.external)
+	require("tools.lsp_root").apply_safe_defaults(external, registry.lsp_gates())
+	vim.lsp.enable(external)
 
 	-- 进程内 server（lang_registry 的 in_process 条目，如 golangci_fix）：无外部
 	-- 二进制，不进 apply_safe_defaults——那套 root/cwd 防御只对外部进程有意义。
 	vim.lsp.enable(lang_servers.in_process)
-
-	for _, server in ipairs(registry.deferred_lsp_servers()) do
-		enable_on_first_filetype(server)
-	end
 end
 
 -- LspAttach: 快捷键 + inlay hints
