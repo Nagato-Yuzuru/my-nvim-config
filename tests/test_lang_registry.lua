@@ -128,15 +128,26 @@ T["list probe: any-of semantics"] = function()
 	eq(R.enabled_lsp_servers(), { external = { "any_ls" }, in_process = {} })
 end
 
-T["function probe: return value decides"] = function()
+T["function probe: deferred, never run by the registry"] = function()
 	local R = fresh()
-	R.register("x", {
-		lsp = {
-			yes_ls = { probe = function() return true end },
-			no_ls = { probe = function() return false end },
-		},
+	local calls = 0
+	local probe = function()
+		calls = calls + 1
+		return true
+	end
+	R.register("x", { lsp = { lazy_ls = { probe = probe }, lazy_inproc = { probe = probe, in_process = true } } })
+	eq(R.enabled_lsp_servers(), { external = {}, in_process = {} })
+	eq(R.deferred_lsp_servers(), {
+		{ name = "lazy_inproc", probe = probe, in_process = true },
+		{ name = "lazy_ls", probe = probe, in_process = false },
 	})
-	eq(R.enabled_lsp_servers(), { external = { "yes_ls" }, in_process = {} })
+	eq(calls, 0)
+end
+
+T["deferred list excludes eagerly decidable servers"] = function()
+	local R = fresh()
+	R.register("x", { lsp = { always_ls = {}, bin_ls = { probe = "sh" } } })
+	eq(R.deferred_lsp_servers(), {})
 end
 
 T["in_process servers are routed to their own list"] = function()

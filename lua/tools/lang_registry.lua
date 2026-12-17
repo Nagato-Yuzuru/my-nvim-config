@@ -3,7 +3,9 @@
 -- 每个语言域文件（plugins/lang/<x>.lua）在**顶层**调用 M.register() 声明本语言的
 -- 事实，随 lazy.setup() 的 spec import（init.lua）在启动早期执行；消费者随后读取：
 --   * init.lua     → M.apply_ft()            聚合后一次性 vim.filetype.add
---   * core/lsp.lua → M.enabled_lsp_servers() 探测通过的 server 交给 vim.lsp.enable
+--   * core/lsp.lua → M.enabled_lsp_servers() 探测通过的 server 交给 vim.lsp.enable；
+--                    M.deferred_lsp_servers() 函数探测的 server，推迟到首个对应
+--                    filetype 的 buffer 出现时才探测
 --
 -- 与 install plane 的分工（用户决策，2026-08-15）：
 --   * "哪些东西被 Mason 管"必须集中一处可查——mason 系 server/formatter/linter 的
@@ -20,6 +22,9 @@
 ---@class LangLspSpec
 ---@field probe? string|string[]|fun():boolean 省略 = 无条件 enable。string = 单二进制
 ---       executable() 探测；string[] = 任一命中即过；function = 自定义探测（工具链系）。
+---       function 探测不在启动期执行：它可以 fork 子进程（`raco pkg show` 一次约
+---       200ms），所有 session 都为一门没打开的语言付这笔钱不合算。消费者在该
+---       server 的 filetype 首次出现时才调用它（见 M.deferred_lsp_servers）。
 ---@field in_process? boolean 进程内 server（无外部二进制）：不进 lsp_root 的
 ---       root/cwd 防御（apply_safe_defaults 只对外部进程 server 有意义）。
 
@@ -146,7 +151,7 @@ function M.apply_ft()
 	end
 end
 
----@param probe string|string[]|fun():boolean|nil
+---@param probe string|string[]|nil
 ---@return boolean
 local function probe_ok(probe)
 	if probe == nil then
@@ -155,31 +160,49 @@ local function probe_ok(probe)
 	if type(probe) == "string" then
 		return vim.fn.executable(probe) == 1
 	end
-	if type(probe) == "table" then
-		for _, bin in ipairs(probe) do
-			if vim.fn.executable(bin) == 1 then
-				return true
-			end
+	for _, bin in ipairs(probe) do
+		if vim.fn.executable(bin) == 1 then
+			return true
 		end
-		return false
 	end
-	return probe() == true
+	return false
 end
 
--- 探测通过的 server 名单，按 server 名排序保证 enable 顺序确定性。
+---@return string[] 全部已注册 server 名，排序后返回（enable 顺序确定性）
+local function sorted_servers()
+	local names = vim.tbl_keys(server_owner)
+	table.sort(names)
+	return names
+end
+
+-- 启动期即可判定的 server（无探测 / executable 探测）里探测通过的名单。
 -- external 走 lsp_root.apply_safe_defaults + vim.lsp.enable；in_process 只 enable。
+-- 函数探测的 server 不在此列，见 M.deferred_lsp_servers。
 ---@return { external: string[], in_process: string[] }
 function M.enabled_lsp_servers()
-	local names = {}
-	for server in pairs(server_owner) do
-		table.insert(names, server)
-	end
-	table.sort(names)
 	local out = { external = {}, in_process = {} }
-	for _, server in ipairs(names) do
+	for _, server in ipairs(sorted_servers()) do
 		local entry = langs[server_owner[server]].lsp[server]
-		if probe_ok(entry.probe) then
+		if type(entry.probe) ~= "function" and probe_ok(entry.probe) then
 			table.insert(entry.in_process and out.in_process or out.external, server)
+		end
+	end
+	return out
+end
+
+---@class LangDeferredLsp
+---@field name string server 名
+---@field probe fun():boolean 尚未执行的探测
+---@field in_process boolean
+
+-- 函数探测的 server：原样交出探测函数，本模块不执行它。
+---@return LangDeferredLsp[]
+function M.deferred_lsp_servers()
+	local out = {}
+	for _, server in ipairs(sorted_servers()) do
+		local entry = langs[server_owner[server]].lsp[server]
+		if type(entry.probe) == "function" then
+			table.insert(out, { name = server, probe = entry.probe, in_process = entry.in_process == true })
 		end
 	end
 	return out
