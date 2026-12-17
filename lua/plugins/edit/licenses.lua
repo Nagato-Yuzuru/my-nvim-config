@@ -3,8 +3,8 @@
 --
 -- nvim-only, no .ideavimrc counterpart: JetBrains handles this through
 -- Copyright profiles configured in settings, not a vim-mappable IDE action,
--- so there is nothing to mirror and no keymaps here (see the parity map in
--- CLAUDE.md). The four :License* commands are the whole interface, and the
+-- so there is nothing to mirror and no keymaps here (see CLAUDE.md).
+-- The four :License* commands are the whole interface, and the
 -- plugin lazy-loads on them.
 --
 -- No default `license` id by choice — pass the SPDX id explicitly. We override

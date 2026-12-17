@@ -15,42 +15,14 @@ consistent — the user works daily in both, and muscle memory must
 transfer. `.ideavimrc` is symlinked to `~/.ideavimrc`, so editing it in
 this repo affects every JetBrains IDE on the machine.
 
-When changing a keymap / plugin / workflow on one side, **mirror it on
-the other** if an IDE Action equivalent exists; if not, leave a comment
-on the side that lacks it explaining why. Asymmetries are allowed when
-Neovim has genuinely more capability — document them as a comment block
-in the relevant `.ideavimrc` section, which is the source of truth for
-what's bound where. Re-check the map below before merging any
-keymap/plugin change.
-
-### Parity map (.ideavimrc section ↔ nvim file)
-
-| `.ideavimrc` section                                                                                        | Neovim counterpart                                                                                                                                                                                       |
-| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Leader + clipboard + `J`/`K` visual move + `<C-x>` handling                                                 | `lua/core/keymaps.lua`                                                                                                                                                                                   |
-| easymotion `<leader><leader>*`                                                                              | `lua/plugins/edit/motion.lua` (flash.nvim)                                                                                                                                                               |
-| `set peekaboo`                                                                                              | `lua/plugins/edit/registers.lua` (vim-peekaboo)                                                                                                                                                          |
-| `set quickscope` (f/F/t/T hints)                                                                            | `lua/plugins/edit/eyeliner.lua` — owns f/F/t/T; flash char mode is off                                                                                                                                   |
-| multi-cursor `<A-n>`/`<A-p>`/`<A-x>`                                                                        | `lua/core/multicursor.lua` (keymaps on builtin `nvim.multicursor`)                                                                                                                                       |
-| "Syntax-aware navigation & editing" (text objects + `]`/`[` bracket motions)                                | `lua/plugins/edit/textobjects.lua`. `set targets` / `set textobj-indent` are forbidden as of IdeaVim 2.46 — the `.ideavimrc` `FORBIDDEN:` notes carry the unblock conditions; recheck on IdeaVim upgrade |
-| Refactor `<leader>r*`                                                                                       | `lua/core/lsp.lua` (`LspAttach`) + `lua/plugins/edit/refactoring.lua` + `lua/plugins/lsp/inc-rename.lua`                                                                                                 |
-| Core navigation `g*`                                                                                        | `lua/core/lsp.lua` (`LspAttach`); `gr` is `lua/plugins/ui/trouble.lua`                                                                                                                                   |
-| Preview `gp*` (nvim-only — IDE uses `⌥Space` Quick Def)                                                     | `lua/plugins/lsp/preview.lua`                                                                                                                                                                            |
-| Generate `<leader>G` + `<leader>g*` concept keys (IdeaVim-only)                                             | `<leader>ca` in `lua/core/lsp.lua` — the code-action surface is the shared equivalent, not a gap to close. The `.ideavimrc` §4 comment settles the per-filetype `BufEnter` dispatch facts                |
-| Surround / Unwrap `<leader>g{t,T,u}`                                                                        | `lua/plugins/edit/wrap.lua`; engine in `lua/tools/wrap.lua`                                                                                                                                              |
-| Navigation extras `<leader>n*`                                                                              | `lua/core/lsp.lua` + `lua/plugins/ui/aerial.lua` + `lua/plugins/ui/hydra.lua` (`<leader>n{h,j,k,l}` walker, nvim-only)                                                                                   |
-| Search `<leader>s*`                                                                                         | `lua/plugins/ui/snacks.lua` + a few `lua/plugins/edit/*` — `grep '<leader>s'`                                                                                                                            |
-| Views `<leader>v*`                                                                                          | spread across `lua/plugins/` — `grep '<leader>v'`                                                                                                                                                        |
-| Git `<localleader>g*`, `]c/[c`, `<leader>v{D,H}`                                                            | `lua/plugins/git/{gitsigns,diffview,conflict}.lua`; asymmetry notes in the `.ideavimrc` Git section                                                                                                      |
-| Reformat `<leader>f*`                                                                                       | `lua/plugins/format/conform.lua`                                                                                                                                                                         |
-| Shell filter `!` (IdeaVim native)                                                                           | `lua/plugins/edit/bang.lua` (our own bang.nvim; `g!` family is nvim-only)                                                                                                                                |
-| Mark / bookmark `<leader>m*`, `<leader>M`                                                                   | `lua/plugins/edit/marks.lua`                                                                                                                                                                             |
-| Debug `<leader>d*` / `<leader>D` / `<leader>vd`, session `<localleader>*`, stop-time step hydra (nvim-only) | `lua/plugins/runtime/dap.lua` + `lua/tools/debug_hydra.lua`                                                                                                                                              |
-| Run / Task `<leader>vr`, `<leader>o*` (nvim-only)                                                           | `lua/plugins/runtime/overseer.lua`                                                                                                                                                                       |
-| Test `<leader>t*` (nvim-only)                                                                               | `lua/plugins/runtime/neotest.lua`                                                                                                                                                                        |
-| Markdown `<localleader>m*` (nvim-only)                                                                      | `lua/plugins/lang/markdown.lua`                                                                                                                                                                          |
-| AI `<leader>a*` (nvim-only — IDE has the official Claude Code plugin)                                       | `lua/plugins/ai/claudecode.lua`                                                                                                                                                                          |
-| Terminal asymmetry block (nvim-only)                                                                        | `lua/plugins/ui/toggleterm.lua` + `lua/plugins/ui/flatten.lua`                                                                                                                                           |
+Code (`lua/` + `.ideavimrc`) is the SSOT for what is bound where — locate
+counterparts with `rg` rather than keeping a file index here (note
+`.ideavimrc` hardcodes literal `,` for `<localleader>`). When changing a
+keymap, plugin, or workflow on one side, **mirror it on the other** if an
+equivalent exists. Document intentional asymmetries as a comment block in
+the relevant `.ideavimrc` section, the SSOT for why either side leaves
+something unbound. On IdeaVim upgrades, `rg 'FORBIDDEN:' .ideavimrc` and
+recheck the unblock conditions.
 
 ## Architecture (entry-point facts)
 
@@ -140,7 +112,7 @@ it when the daily set changes.
 - **Mechanized parity checking is retired (2026-08-15)**: a CI keymap
   presence diff was tried and rejected — asymmetry is the norm, so its
   allowlist outgrew the aligned surface. Parity stays a review-time
-  judgment; keep the prose map.
+  judgment; keep the asymmetry notes in `.ideavimrc`.
 
 ## Conventions
 
