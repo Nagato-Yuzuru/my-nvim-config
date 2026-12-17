@@ -63,7 +63,7 @@ return {
 			-- 仓库声明的 formatter 优先，否则用默认（tools/repo_formatter.lua）。
 			-- mdformat 安装：uv tool install mdformat --with mdformat-mkdocs --with mdformat-gfm --with mdformat-frontmatter
 			local repo_first = require("tools.repo_formatter").picker
-			local js_repo = repo_first({ "dprint", "biome", "prettier", "deno_fmt" }, { "oxfmt" })
+			local js_repo = repo_first({ "dprint", "oxfmt", "biome", "prettier", "deno_fmt" }, { "oxfmt" })
 
 			-- go: 仓库声明 `.golangci.{yml,yaml,toml}` 时走 `golangci-lint fmt`，按仓库
 			-- formatters 块（gofumpt / gci / golines / 自定义 import 分组）跑——保证
@@ -99,13 +99,13 @@ return {
 				zsh = { "shfmt" },
 				json = js_repo,
 				jsonc = js_repo,
-				yaml = repo_first({ "dprint", "prettier", "deno_fmt" }, { "oxfmt" }),
-				markdown = repo_first({ "dprint", "prettier", "mdformat", "deno_fmt" }, { "oxfmt" }),
+				yaml = repo_first({ "dprint", "oxfmt", "prettier", "deno_fmt" }, { "oxfmt" }),
+				markdown = repo_first({ "dprint", "oxfmt", "prettier", "mdformat", "deno_fmt" }, { "oxfmt" }),
 				typescript = js_repo,
 				typescriptreact = js_repo,
 				javascript = js_repo,
 				javascriptreact = js_repo,
-				toml = repo_first({ "dprint" }, { "taplo" }),
+				toml = repo_first({ "dprint", "taplo", "oxfmt" }, { "taplo" }),
 				d2 = { "d2" },
 				terraform = { "tofu_fmt" },
 				["terraform-vars"] = { "tofu_fmt" },
@@ -124,7 +124,7 @@ return {
 					-- mdformat 默认校验 "格式化前后 HTML 渲染一致"，但歧义字符（列表中的裸 `*` 等）
 					-- 会被合法地转义触发误报。--no-validate 跳过该检查；MkDocs / MDX 扩展语法
 					-- 仍由对应插件正确保留。
-					-- mdformat / deno_fmt：conform 内置没有 cwd；repo_formatter 靠 cwd 判断仓库是否声明。
+					-- mdformat / deno_fmt / taplo：conform 内置没有 cwd；repo_formatter 靠 cwd 判断仓库是否声明。
 					mdformat = {
 						prepend_args = { "--no-validate" },
 						cwd = require("conform.util").root_file({ ".mdformat.toml" }),
@@ -132,9 +132,19 @@ return {
 					deno_fmt = {
 						cwd = require("conform.util").root_file({ "deno.json", "deno.jsonc", "deno.lock" }),
 					},
+					taplo = {
+						cwd = require("conform.util").root_file({ ".taplo.toml", "taplo.toml" }),
+					},
 					[require("tools.repo_formatter").SKIP] = require("tools.repo_formatter").skip_formatter,
 					-- oxfmt 只认路径后缀不认 filetype，后缀对不上时补一个（tools/oxfmt_path.lua）。
+					-- cwd 覆写掉 conform 内置里的 vite.config.{ts,js}（Vite+ 专用，普通 Vite 仓库会误判）。
 					oxfmt = {
+						cwd = require("conform.util").root_file({
+							".oxfmtrc.json",
+							".oxfmtrc.jsonc",
+							"oxfmt.config.ts",
+							"oxfmt.config.mts",
+						}),
 						args = function(_, ctx)
 							local path =
 								require("tools.oxfmt_path").stdin_filepath(ctx.filename, vim.bo[ctx.buf].filetype)

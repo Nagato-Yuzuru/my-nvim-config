@@ -14,6 +14,7 @@ local EXTS = {
 	jsonc = { "jsonc", "json" },
 	yaml = { "yaml", "yml" },
 	markdown = { "md", "markdown" },
+	toml = { "toml" },
 }
 
 ---@param filename string buffer 路径（可为空：未命名 buffer）
