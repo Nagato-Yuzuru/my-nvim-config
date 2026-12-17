@@ -396,6 +396,13 @@ return {
 					width = 0.6,
 				},
 			},
+			-- 超大文件（>1.5MB 或平均行长 >1000）改用 bigfile filetype 打开：不起
+			-- treesitter / LSP，只留传统 syntax，避免卡死。
+			bigfile = { enabled = true },
+			-- 光标停在符号上时高亮它的全部引用（LSP documentHighlight），对齐 IDEA 的
+			-- "highlight usages of element at caret"。只开高亮，不绑引用间跳转键：
+			-- 跳转走 gd / gr（见 core/lsp.lua 与 ui/trouble.lua）。
+			words = { enabled = true },
 			picker = {
 				enabled = true,
 				-- Replace vim.ui.select with Snacks' picker system-wide.
