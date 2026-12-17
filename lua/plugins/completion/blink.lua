@@ -201,14 +201,14 @@ return {
 
 			-- cmdline Emacs/shell 风格导航
 			local map = vim.keymap.set
-			map("c", "<C-a>", "<Home>", { noremap = true })
-			map("c", "<C-b>", "<Left>", { noremap = true })
-			map("c", "<M-b>", "<S-Left>", { noremap = true })
-			map("c", "<M-f>", "<S-Right>", { noremap = true })
+			map("c", "<C-a>", "<Home>")
+			map("c", "<C-b>", "<Left>")
+			map("c", "<M-b>", "<S-Left>")
+			map("c", "<M-f>", "<S-Right>")
 			map("c", "<C-k>", function()
 				local col = vim.fn.getcmdpos()
 				vim.fn.setcmdline(vim.fn.getcmdline():sub(1, col - 1))
-			end, { noremap = true })
+			end)
 		end,
 	},
 }

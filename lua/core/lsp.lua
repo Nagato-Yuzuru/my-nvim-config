@@ -221,7 +221,7 @@ local function setup_lsp_attach_keymaps()
 			local bufnr = args.buf
 			local client = vim.lsp.get_client_by_id(args.data.client_id)
 			local map = function(mode, lhs, rhs, desc)
-				vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, noremap = true, silent = true, desc = desc })
+				vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, silent = true, desc = desc })
 			end
 			-- Only register a keymap if the attached server supports the method.
 			local map_if = function(method, mode, lhs, rhs, desc)

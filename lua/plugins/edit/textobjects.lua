@@ -31,9 +31,7 @@ return {
 		-- （tested seam，spec: tests/test_ts_select.lua）；本文件只接线。
 		local ts_select = require("tools.ts_select")
 
-		local map = function(mode, lhs, rhs, desc)
-			vim.keymap.set(mode, lhs, rhs, { noremap = true, silent = true, desc = desc })
-		end
+		local map = function(mode, lhs, rhs, desc) vim.keymap.set(mode, lhs, rhs, { silent = true, desc = desc }) end
 
 		-- Select textobjects
 		--
