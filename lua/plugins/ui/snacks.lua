@@ -362,6 +362,12 @@ local function set_rainbow_hl()
 	end
 end
 
+-- nvim-ufo 给预览浮窗的正文 buffer 起固定的名字（ufo/preview/floatwin.lua 的
+-- bufferName）；它的 winbar / scrollbar 是另外两个 buffer，名字不同，不会命中。
+---@param buf integer
+---@return boolean
+local function is_ufo_preview(buf) return vim.fs.basename(vim.api.nvim_buf_get_name(buf)) == "UfoPreviewFloatWin" end
+
 -- snacks.indent 默认只要求 buftype == "";ibl 另外排除这些 filetype
 -- (help/lazy/mason 等 buftype 为空或随插件而变,靠 buftype 拦不住)。
 local indent_excluded_fts = { help = true, lazy = true, mason = true, snacks_picker_list = true, trouble = true }
@@ -524,13 +530,18 @@ return {
 				indent = { char = "│", hl = rainbow_groups },
 				scope = { enabled = true, char = "│", underline = false, hl = rainbow_groups },
 				animate = { enabled = false },
-				-- 默认 filter 已排除非空 buftype(terminal/nofile/prompt 皆在内),
-				-- 只需补上 filetype 排除。
+				-- 只画普通文件 buffer（buftype 为空）并补上 filetype 排除，外加一个
+				-- 例外：nvim-ufo 的折叠预览浮窗（<leader>zp）。它是 nofile 的 scratch
+				-- buffer，但内容是原文件的代码，shiftwidth 也由 ufo 从源 buffer 拷过来，
+				-- 缩进线照样对得上。
 				filter = function(buf)
-					return vim.g.snacks_indent ~= false
-						and vim.b[buf].snacks_indent ~= false
-						and vim.bo[buf].buftype == ""
-						and not indent_excluded_fts[vim.bo[buf].filetype]
+					if vim.g.snacks_indent == false or vim.b[buf].snacks_indent == false then
+						return false
+					end
+					if vim.bo[buf].buftype == "" then
+						return not indent_excluded_fts[vim.bo[buf].filetype]
+					end
+					return is_ufo_preview(buf)
 				end,
 			},
 			-- 终端内嵌图片渲染:markdown 内联图 + LaTeX 数学 + mermaid + PDF
