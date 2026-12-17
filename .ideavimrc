@@ -38,6 +38,8 @@ set multiple-cursors
 set commentary
 set exchange
 set highlightedyank
+" Asymmetry: Neovim also flashes pasted text (TextPutPost, lua/core/options.lua).
+" highlightedyank covers yanks only and IdeaVim has no put event to hook.
 set matchit
 set vim-paragraph-motion          " { / } skip whitespace-only lines
 
@@ -569,6 +571,10 @@ nmap <leader>vH <Action>(Vcs.ShowTabbedFileHistory)
 nmap <leader>vz <Action>(ToggleDistractionFreeMode)
 nmap <leader>vF <Action>(ToggleFullScreen)
 nmap <leader>vm <Action>(ActivateBookmarksToolWindow)
+" Asymmetry: <leader>vu on Neovim toggles the builtin :Undotree panel
+" (lua/core/keymaps.lua). IdeaVim has no undo-tree; the nearest IDE feature is
+" Local History, which is file-snapshot based, not an undo graph, so the key
+" is left unbound here.
 " Presentation Assistant ships with the platform, not as a marketplace plugin
 " (com.intellij.platform.ide.impl.presentationAssistant, registered in
 " platform-impl's intellij.platform.ide.impl.actions.xml), so this is a real
