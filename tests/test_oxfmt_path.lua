@@ -13,6 +13,7 @@ end
 T["后缀已匹配 filetype 时原样返回"] = function()
 	eq(path("/p/package.json", "json"), "/p/package.json")
 	eq(path("/p/a.yml", "yaml"), "/p/a.yml")
+	eq(path("/p/Cargo.toml", "toml"), "/p/Cargo.toml")
 	eq(path("/p/a.MJS", "javascript"), "/p/a.MJS")
 end
 
@@ -25,6 +26,7 @@ T["setfiletype 后后缀对不上：补规范后缀，目录不变"] = function(
 	eq(path("/p/app.conf", "yaml"), "/p/app.conf.yaml")
 	eq(path("/p/notes.txt", "markdown"), "/p/notes.txt.md")
 	eq(path("/p/a.js", "typescript"), "/p/a.js.ts")
+	eq(path("/p/Cargo.lock", "toml"), "/p/Cargo.lock.toml")
 end
 
 T["无后缀 dotfile / 目录名带点"] = function()
@@ -34,6 +36,6 @@ end
 
 T["未命名 buffer 给个占位文件名"] = function() eq(path("", "jsonc"), "stdin.jsonc") end
 
-T["oxfmt 之外的 filetype 不动"] = function() eq(path("/p/a.conf", "toml"), "/p/a.conf") end
+T["oxfmt 之外的 filetype 不动"] = function() eq(path("/p/a.conf", "lua"), "/p/a.conf") end
 
 return T
