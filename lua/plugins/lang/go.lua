@@ -1,5 +1,5 @@
 -- 语言域：Go —— ft 补充 + 进程内 golangci_fix server（无插件；go-deep.nvim 的
--- 补全接线归 completion 域，见 CLAUDE.md）。
+-- 补全接线见 plugins/completion/go_deep.lua）。
 -- gopls / goimports / golangci-lint 的安装归 install plane（mason_ensure.lua）。
 require("tools.lang_registry").register("go", {
 	ft = {

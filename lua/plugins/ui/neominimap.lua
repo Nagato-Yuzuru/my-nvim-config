@@ -5,8 +5,7 @@
 -- treesitter 高亮 + braille 渲染，最贴近 JetBrains/VSCode minimap 的观感。
 --
 -- IdeaVim 那边没有对位绑定：CodeGlance 是 JetBrains 插件，UI 在 gutter 区域，
--- 不通过 IdeaVim mapping，由 IDE 直接渲染。这是 CLAUDE.md 允许的"genuinely
--- nvim-only"非对称项（同 codelens / Flash Treesitter）。
+-- 不通过 IdeaVim mapping，由 IDE 直接渲染（nvim-only 非对称项，见 AGENTS.md）。
 --
 -- 与 edgy.nvim 共存：neominimap 默认走浮动窗口（layout = "float"），不进 dock，
 -- 不会和 edgy 抢 right edge（Aerial 已占）。如果改成 split layout，需要回过头

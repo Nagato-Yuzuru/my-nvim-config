@@ -3,7 +3,7 @@
 --
 -- nvim-only, no .ideavimrc counterpart: JetBrains handles this through
 -- Copyright profiles configured in settings, not a vim-mappable IDE action,
--- so there is nothing to mirror and no keymaps here (see CLAUDE.md).
+-- so there is nothing to mirror and no keymaps here (see AGENTS.md).
 -- The four :License* commands are the whole interface, and the
 -- plugin lazy-loads on them.
 --

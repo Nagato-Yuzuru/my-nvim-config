@@ -4,6 +4,8 @@
 -- 每个 dap/<name>.lua 必须 return 一个 DapSpec（见下方 class 定义）。
 -- setup() 由 plugins/runtime/dap.lua 在 nvim-dap 加载完后调用，并把收集到的
 -- mason 包列表回传给 mason 安装入口。
+-- 注：JS/TS 刻意不设 dap/js-debug.lua（调试与测试统一交由 JetBrains；若日后确需
+-- Node 调试，从 git 历史恢复 dap/js-debug.lua）。
 
 ---@class DapSpec
 ---@field type string nvim-dap adapters key; configurations[].type 引用此值
