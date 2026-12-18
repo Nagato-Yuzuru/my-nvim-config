@@ -155,18 +155,21 @@ end
 --      因 external_owner = "rustaceanvim" 被自动剔除）
 --   2. language plane：tools/lang_registry.lua（plugins/lang/<x>.lua 顶层注册的
 --      PATH / 工具链探测系 server + 进程内 server）
--- 探测不过的不 enable——缺后端时不挂、不刷 client-quit；装好后重启一次 nvim 生效
--- （探测结果由各工具链模块缓存，session 内不做热重载，场景不值得）。
+-- 缺后端的 server 不启动、不刷 client-quit：executable 探测不过的不 enable；函数
+-- 探测（可能 fork 子进程）的照常 enable，探测挂成 root_dir 闸门，等它第一次要为
+-- 某个 buffer 启动时才跑（tools/lsp_root 的 M.gated）。两种都是装好后重启一次
+-- nvim 生效，session 内不做热重载，场景不值得。
 local function enable_servers()
 	local native_servers = require("tools.mason_ensure").lsp_servers_for_native_enable()
-	local lang_servers = require("tools.lang_registry").enabled_lsp_servers()
+	local registry = require("tools.lang_registry")
+	local lang_servers = registry.enabled_lsp_servers()
 
 	-- 统一为所有"未自定义 root_dir"的外部进程 server 注入散文件/$HOME-safe 行为：
 	-- 没 marker 命中时走 single-file（on_dir(nil)）+ cmd cwd 钉到 cache 空目录，
 	-- 防 ruff/ty/lua_ls 这类服务器把 $HOME 当 fallback workspace。
 	-- 自定义了 root_dir 的（denols / oxlint / tsc 的互斥逻辑）会被跳过。
 	local external = vim.list_extend(vim.list_extend({}, native_servers), lang_servers.external)
-	require("tools.lsp_root").apply_safe_defaults(external)
+	require("tools.lsp_root").apply_safe_defaults(external, registry.lsp_gates())
 	vim.lsp.enable(external)
 
 	-- 进程内 server（lang_registry 的 in_process 条目，如 golangci_fix）：无外部
@@ -182,7 +185,7 @@ local function setup_lsp_attach_keymaps()
 			local bufnr = args.buf
 			local client = vim.lsp.get_client_by_id(args.data.client_id)
 			local map = function(mode, lhs, rhs, desc)
-				vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, noremap = true, silent = true, desc = desc })
+				vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, silent = true, desc = desc })
 			end
 			-- Only register a keymap if the attached server supports the method.
 			local map_if = function(method, mode, lhs, rhs, desc)

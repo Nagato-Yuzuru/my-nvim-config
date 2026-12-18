@@ -131,7 +131,7 @@ local TOOLS_BY_FT = {
 	scheme = { "guile", "guile-lsp-server", "steel", "steel-language-server", "schemat" },
 }
 
--- 暴露给 core/lsp.lua 用：在 vim.lsp.enable 之前判断 LSP 后端是否可用，
+-- 给 plugins/lang/scheme.lua 注册的 LSP 探测用：后端不可用时 server 不启动，
 -- 避免 racket_langserver / steel_language_server 启动失败刷屏。
 ---@param name string TOOLS 表中的 display name
 ---@return boolean

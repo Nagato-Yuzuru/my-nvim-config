@@ -24,9 +24,10 @@
 -- 里——和 mdformat 同一个地方，避免 scheme 这边再去 patch conform.formatters。
 
 -- LSP enablement：三个 Scheme 系 server 不在 mason（装法见 tools/scheme_toolchain
--- 的提示），按工具链探测决定是否 enable——后端不在时不挂，避免刷 "Client X quit
--- with exit code 1"。装好后重启一次 nvim 生效（探测结果已缓存，session 内不做热
--- 重载——探测已缓存且这个场景不值得）。工具链**清单**仍归 scheme_toolchain 所有。
+-- 的提示），按工具链探测决定是否启动——后端不在时不挂，避免刷 "Client X quit
+-- with exit code 1"。探测是函数，推迟到 server 第一次要启动时才跑、每个 session
+-- 只跑一次（见 lang_registry 的 LangLspSpec.probe），所以装好后重启一次 nvim
+-- 生效。工具链**清单**仍归 scheme_toolchain 所有。
 require("tools.lang_registry").register("scheme", {
 	lsp = {
 		racket_langserver = {
