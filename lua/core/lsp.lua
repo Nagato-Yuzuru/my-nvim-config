@@ -293,8 +293,7 @@ local function setup_lsp_attach_keymaps()
 			-- tsc references/implementations / clangd parameters 等）。对应上游默认键里已禁用的
 			-- `grx`（见 clear_default_lsp_keymaps）。
 			-- IdeaVim 侧无对应键——JetBrains 的 lens 走 gutter 图标 + IDE Run/Debug 快捷键
-			-- (Shift+F10 等)，不通过 IdeaVim mapping。这是 CLAUDE.md 允许的"genuinely
-			-- nvim-only"非对称项。
+			-- (Shift+F10 等)，不通过 IdeaVim mapping（nvim-only 非对称项，见 AGENTS.md）。
 			map_if("textDocument/codeLens", "n", "<leader>cl", vim.lsp.codelens.run, "Run Code Lens")
 
 			-- Codelens 刷新：0.13+ 起 vim.lsp.codelens.enable 接管调度（runtime 内部

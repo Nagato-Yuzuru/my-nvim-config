@@ -425,7 +425,7 @@ map <A-p> <Action>(UnselectPreviousOccurrence)
 " surfaces. JetBrains has its own Project tool window and Problems view, so there's
 " no IDE Action to mirror here. Multi-cursor semantics are unaffected: those buffers
 " don't accept multi-cursor anyway, so the buffer-local override is invisible outside
-" them. Recorded here so the parity map stays a single source of truth for <A-p>.
+" them. Recorded here so this file stays the single source of truth for <A-p>.
 
 
 map  <A-j>   <Action>(EditorCloneCaretBelow)
@@ -530,6 +530,9 @@ nmap gD <Action>(GotoTypeDeclaration)
 nmap gi <Action>(GotoImplementation)
 nmap gb <Action>(GotoSuperMethod)
 nmap gr <Action>(FindUsages)
+" Asymmetry, Neovim only: gp{d,D,i,c} float-previews definitions and
+" implementations in place (lua/plugins/lsp/preview.lua). The IDE covers this
+" natively with Opt-Space (Quick Definition), so gp* is unbound here.
 
 
 " <leader>n*, extras that have no standard g* default:

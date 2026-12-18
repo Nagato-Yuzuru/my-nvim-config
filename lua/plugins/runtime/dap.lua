@@ -2,7 +2,7 @@
 --
 -- ► Per-adapter 配置在顶层 `dap/<adapter>.lua`（镜像 `lsp/<server>.lua`），
 --   由 `lua/core/dap.lua` 加载。新增 adapter = 在 `dap/` 下放一个文件，**不要**
---   在这里堆（CLAUDE.md "Language toolchain changes" 段同此约束）。
+--   在这里堆。
 --
 -- ► 安装走 mason-registry 直连（core.dap.ensure_mason），不依赖 mason-nvim-dap。
 --
@@ -289,7 +289,7 @@ return {
 			-- 动态层 ,*  —— 只在 session 内存在的运行态动作
 			-- ====================================================================
 			-- Action 表是运行态动作的唯一真相源。`<leader>d*` 静态层里不再重复
-			-- 绑定这些动作（见 CLAUDE.md）。
+			-- 绑定这些动作。
 			-- 描述风格对齐 `,g*` (Git) / `,l*` (LeetCode) 的 "domain: action" 风格，
 			-- 方便 which-key 在 `,` 根菜单里一眼看出这一坨是 session-scoped debug。
 			--

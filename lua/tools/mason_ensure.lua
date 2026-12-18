@@ -236,6 +236,7 @@ local LINTERS_BY_FT = {
 -- 推出，不逐条标记——新加的语言默认按需。filetypes 为 nil 的 server 挂所有 ft（如
 -- typos_lsp），必然日常。promql 在册但无 Mason 工具可装（promql-langserver 走
 -- go install，见 tools/promql_toolchain.lua；pint 由 nvim-lint.lua 按内容触发）。
+-- tests/test_mason_ensure.lua 断言了日常档的具体包集合，改动本表时同步更新。
 ---@type table<string, true>
 local DAILY_FTS = {}
 for _, ft in ipairs({

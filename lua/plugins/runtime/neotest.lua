@@ -24,8 +24,8 @@
 -- 占了那两个键(业界 TODO 注释跳转约定),避让,落回 <leader>t{n,p}。
 --
 -- IdeaVim 的 <leader>nt (GotoTest) 在 nvim 端不实现 —— neotest 没有 native 的
--- "跳到测试文件"语义,CLAUDE.md 里的保守判断对 Python/Rust 成立;Go/TS 的
--- convention 虽然清晰,但依赖 LSP + 符号查找已经够用,不额外做 go-to 启发式。
+-- "跳到测试文件"语义(Python/Rust 无统一约定;Go/TS 的 convention 虽然清晰,
+-- 但依赖 LSP + 符号查找已经够用,不额外做 go-to 启发式)。
 --
 -- 自定义 consumer(drop = 强清卡死 running / pending = 未跑标志)的逻辑主体
 -- 在 lua/tools/neotest_consumers.lua(tested seam,含私有 API 依赖清单);
@@ -91,8 +91,8 @@ return {
 		dependencies = {
 			"nvim-lua/plenary.nvim",
 			"nvim-neotest/nvim-nio",
-			-- 语言 adapter(Go / Python / Rust / Swift)。JS/TS 刻意不接,
-			-- 理由见 CLAUDE.md retired 段。
+			-- 语言 adapter(Go / Python / Rust / Swift)。JS/TS 刻意不接:
+			-- 测试框架碎片化(vitest/jest/node:test/deno),单 adapter 覆盖不了,由 JetBrains 承担。
 			-- Go 用 fredrikaverpil/neotest-golang 而非 nvim-neotest/neotest-go:
 			-- 后者 2024-05 起停滞,table tests / nearest / dap-go 集成都有
 			-- 已知 bug;neotest-golang 是 2025 活跃维护版(LazyVim 也已切换)。
