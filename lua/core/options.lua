@@ -69,10 +69,11 @@ vim.g.clipboard = {
 
 -- 行号颜色在 tokyonight on_highlights 中统一设置
 
--- yank 高亮：Neovim 从不默认启用，需要自己接 TextYankPost + vim.hl.hl_op()
--- （同 runtime example_init.lua 的建议做法）
-vim.api.nvim_create_autocmd("TextYankPost", {
-	group = vim.api.nvim_create_augroup("UserYankHighlight", { clear = true }),
+-- yank / put 高亮：复制和粘贴的文本闪一下。Neovim 从不默认启用，需要自己把
+-- TextYankPost / TextPutPost 接到 vim.hl.hl_op()（同 runtime example_init.lua 的
+-- 建议做法）。IdeaVim 侧 `set highlightedyank` 只覆盖 yank，粘贴高亮是 nvim-only。
+vim.api.nvim_create_autocmd({ "TextYankPost", "TextPutPost" }, {
+	group = vim.api.nvim_create_augroup("UserOpHighlight", { clear = true }),
 	callback = function() vim.hl.hl_op() end,
 })
 

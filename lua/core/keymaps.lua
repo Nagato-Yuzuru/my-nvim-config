@@ -86,6 +86,14 @@ map("n", "<C-x>R", function()
 	end)
 end, { desc = "Rename current tab" })
 
+-- 撤销树面板：0.12+ 内置的 opt 插件，按键时才 packadd（重复 packadd 是 no-op）。
+-- 面板里移动光标即切换到对应的撤销状态。nvim-only，asymmetry 在 .ideavimrc
+-- 的 Views 节有注释。
+map("n", "<leader>vu", function()
+	vim.cmd.packadd("nvim.undotree")
+	vim.cmd.Undotree()
+end, { desc = "Undo tree" })
+
 vim.keymap.set(
 	"c",
 	"<C-x><C-e>",
