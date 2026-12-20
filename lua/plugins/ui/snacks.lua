@@ -370,7 +370,16 @@ local function is_ufo_preview(buf) return vim.fs.basename(vim.api.nvim_buf_get_n
 
 -- snacks.indent 默认只要求 buftype == "";ibl 另外排除这些 filetype
 -- (help/lazy/mason 等 buftype 为空或随插件而变,靠 buftype 拦不住)。
-local indent_excluded_fts = { help = true, lazy = true, mason = true, snacks_picker_list = true, trouble = true }
+-- bigfile 是 Snacks.bigfile 给超大文件换上的 filetype:它自己不关 indent,
+-- 这里排除,免得在这类文件上算 scope。
+local indent_excluded_fts = {
+	help = true,
+	lazy = true,
+	mason = true,
+	snacks_picker_list = true,
+	trouble = true,
+	bigfile = true,
+}
 
 return {
 	{
