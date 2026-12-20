@@ -35,6 +35,8 @@ end
 -- 栈在下次从 normal 按 <A-w> 时重置,移动光标后重新扩张总是从头开始。
 -- per-buffer 键控不是摆设:A buffer 里 Esc 掉的栈仍在,B buffer 里扩张不会
 -- 覆盖它,gv 回 A 后还能从原节点继续扩——全局单栈会拿着 B 的节点在 A 里选区。
+-- 不换内建 vim.treesitter.select:它只选 named 节点、单全局 history 切 buffer
+-- 即丢(破坏 gv 续扩),且无栈底时会继续往首个子节点缩。
 local sel_stack = {}
 
 -- 向上找 range 严格更大的祖先。grammar 包装节点(expression、
