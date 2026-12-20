@@ -140,7 +140,7 @@ function M.is_remote_src(src)
 	return scheme ~= nil and scheme:lower() ~= "file"
 end
 
-local uv = vim.uv or vim.loop
+local uv = vim.uv
 
 -- 「远程图已拦截」占位图:仓库里的静态资产(220x44 深底红叉,纯几何、无文字,
 -- 明暗背景都读得出),路径即常量——不在运行时生成,渲染路径上零 spawn / 零

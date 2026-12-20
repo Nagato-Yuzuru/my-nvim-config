@@ -128,15 +128,24 @@ T["list probe: any-of semantics"] = function()
 	eq(R.enabled_lsp_servers(), { external = { "any_ls" }, in_process = {} })
 end
 
-T["function probe: return value decides"] = function()
+T["function probe: enabled ungated, handed out as a gate, never run by the registry"] = function()
 	local R = fresh()
-	R.register("x", {
-		lsp = {
-			yes_ls = { probe = function() return true end },
-			no_ls = { probe = function() return false end },
-		},
-	})
-	eq(R.enabled_lsp_servers(), { external = { "yes_ls" }, in_process = {} })
+	local calls = 0
+	local probe = function()
+		calls = calls + 1
+		return false
+	end
+	R.register("x", { lsp = { gated_ls = { probe = probe }, bin_ls = { probe = "sh" } } })
+	eq(R.enabled_lsp_servers(), { external = { "bin_ls", "gated_ls" }, in_process = {} })
+	eq(R.lsp_gates(), { gated_ls = probe })
+	eq(calls, 0)
+end
+
+T["function probe on an in_process server fails loud"] = function()
+	local R = fresh()
+	expect_error(function()
+		R.register("x", { lsp = { srv = { probe = function() return true end, in_process = true } } })
+	end, "cannot have a function probe")
 end
 
 T["in_process servers are routed to their own list"] = function()

@@ -129,11 +129,33 @@ local SKIP = { denols = true, oxlint = true, tsc = true }
 --   * ty: scratch python buffer 也做类型检查
 local UNNAMED_CWD = { ty = true }
 
+-- 给 root_dir 加一道闸门：gate 返回 true 才继续解析 root，否则不调 on_dir——
+-- client 不启动，也不报错。gate 整个 session 只跑一次（它可能 fork 子进程），
+-- 所以后端装好后要重启 nvim 才生效。
+-- 不用 FileType 回调延迟 vim.lsp.enable：enable 会跑 :doautoall FileType，
+-- 重跑所有已加载 buffer 的 modeline 并撤销 :lsp disable。
+---@param gate fun():boolean
+---@param root_dir fun(bufnr: integer, on_dir: fun(root?: string))
+---@return fun(bufnr: integer, on_dir: fun(root?: string))
+function M.gated(gate, root_dir)
+	local passed ---@type boolean?
+	return function(bufnr, on_dir)
+		if passed == nil then
+			passed = gate() == true
+		end
+		if passed then
+			root_dir(bufnr, on_dir)
+		end
+	end
+end
+
 -- 批量为 server 列表注入安全 root 行为：
 --   * 在 SKIP 名单里 → 跳过（让位给 lsp/<name>.lua 的自定义 root_dir）
 --   * 否则用 lsp/<name>.lua 里声明的 root_markers 强制生成 root_dir，覆盖
 --     文件里可能存在的"fallback 到 file dirname"那种会爬 $HOME 的写法；
 --     cmd 也包成 cmd_with_safe_cwd 截断 server 自己的 cwd-fallback。
+--   * gates 里有名字的 server，生成的 root_dir 再包一层 M.gated。闸门只能包
+--     在生成的 root_dir 外面，所以带闸门的 server 必须声明 root_markers。
 -- 调用时机：在 vim.lsp.enable() 之前，所有 lsp/*.lua 已被 framework 解析过。
 --
 -- 设计取舍：强制覆盖（force-replace）比"只在 root_dir 缺失时注入"更鲁棒——
@@ -142,15 +164,28 @@ local UNNAMED_CWD = { ty = true }
 -- 报错。这份 SKIP 名单正是本模块单一所有权契约的执行点，唯一的补救是把该
 -- server 显式列进 SKIP。
 ---@param names string[]
-function M.apply_safe_defaults(names)
+---@param gates? table<string, fun():boolean> server 名 → 启动闸门
+function M.apply_safe_defaults(names, gates)
+	gates = gates or {}
 	for _, name in ipairs(names) do
-		if not SKIP[name] then
+		local gate = gates[name]
+		if SKIP[name] then
+			-- SKIP 的 root_dir 归 lsp/<name>.lua 自己，这里插不进闸门
+			assert(not gate, ("lsp_root: %s owns its root_dir (SKIP) and cannot be gated"):format(name))
+		else
 			local cfg = vim.lsp.config[name]
+			local patch = {}
 			if cfg and cfg.root_markers then
-				local patch = { root_dir = M.root_dir(cfg.root_markers, UNNAMED_CWD[name]) }
+				patch.root_dir = M.root_dir(cfg.root_markers, UNNAMED_CWD[name])
 				if type(cfg.cmd) == "table" then
 					patch.cmd = M.cmd_with_safe_cwd(cfg.cmd)
 				end
+			end
+			if gate then
+				assert(patch.root_dir, ("lsp_root: gated server %s must declare root_markers"):format(name))
+				patch.root_dir = M.gated(gate, patch.root_dir)
+			end
+			if next(patch) then
 				vim.lsp.config(name, patch)
 			end
 		end

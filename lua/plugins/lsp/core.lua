@@ -13,6 +13,7 @@ return {
 			-- 顺序跑）。这里只负责按需档的 FileType 触发（formatter/linter + 非日常
 			-- LSP）：FileType autocmd 必须在启动时就注册好，否则首次打开对应文件不触发安装。
 			vim.api.nvim_create_autocmd("FileType", {
+				group = vim.api.nvim_create_augroup("UserMasonEnsureFt", { clear = true }),
 				callback = function(ev) require("tools.mason_ensure").ensure_for_ft(vim.bo[ev.buf].filetype) end,
 			})
 		end,

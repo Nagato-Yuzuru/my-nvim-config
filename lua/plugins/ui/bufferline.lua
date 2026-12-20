@@ -3,9 +3,6 @@ return {
 		"akinsho/bufferline.nvim",
 		event = "VeryLazy",
 		cond = function() return not vim.g.started_by_firenvim end,
-		dependencies = {
-			{ "echasnovski/mini.bufremove", version = false }, -- 更靠谱的关缓冲
-		},
 		opts = {
 			options = {
 				diagnostics = "nvim_lsp",
@@ -13,9 +10,10 @@ return {
 					{ filetype = "snacks_layout_box", text = "Explorer", highlight = "Directory", separator = true },
 				},
 				separator_style = "slant",
-				-- 关闭按钮行为交给 mini.bufremove
-				close_command = function(n) require("mini.bufremove").delete(n, false) end,
-				right_mouse_command = function(n) require("mini.bufremove").delete(n, false) end,
+				-- 关闭走 Snacks.bufdelete：删 buffer 但保住窗格布局（原生 :bdelete 会
+				-- 连窗格一起关）
+				close_command = function(n) Snacks.bufdelete(n) end,
+				right_mouse_command = function(n) Snacks.bufdelete(n) end,
 				-- 当前 tab 若被 <C-x>R 命过名，把名字渲染在 tabline 最右——bufferline
 				-- 自带的 1/2 编号 indicator 不支持 per-tab 名称（无公开 API），且
 				-- 编号 + <n>gt 已经足够当 picker，这里只补"我现在在哪个 workspace"
@@ -48,27 +46,20 @@ return {
 			-- 扩展键协议，协议缺失时塌成裸 0，"关其它"会误触发成"关当前"。
 			{
 				"<C-x>k",
-				function() require("mini.bufremove").delete(0, false) end,
+				function() Snacks.bufdelete() end,
 				desc = "Close current buffer",
 			},
 			{
 				"<C-x>K",
-				function() require("mini.bufremove").delete(0, true) end,
+				function() Snacks.bufdelete({ force = true }) end,
 				desc = "Force close current buffer",
 			},
 			{ "<C-x>d", "<cmd>BufferLinePickClose<CR>", desc = "Pick & close buffer" },
 			{ "<C-x>O", "<cmd>BufferLineCloseOthers<CR>", desc = "Close other buffers" },
 			{
 				"<C-x>A",
-				-- bufferline 无 CloseAll 命令；逐个走 bufremove，脏 buffer 各自 confirm（默认 No）
-				function()
-					local bufremove = require("mini.bufremove")
-					for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-						if vim.bo[buf].buflisted then
-							bufremove.delete(buf, false)
-						end
-					end
-				end,
+				-- bufferline 无 CloseAll 命令；脏 buffer 各自弹 Save changes? 确认
+				function() Snacks.bufdelete.all() end,
 				desc = "Close all buffers",
 			},
 			{ "<C-x>,", "<cmd>BufferLineMovePrev<CR>", desc = "Move buffer left" },

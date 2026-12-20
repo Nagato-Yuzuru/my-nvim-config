@@ -145,4 +145,95 @@ T["root_dir wrapper: skip → on_dir not called"] = function()
 	eq(child.lua_get("CALLS"), 0)
 end
 
+-- 启动闸门：函数探测推迟到 server 第一次要启动时
+T["gated: passing gate delegates to the wrapped root_dir"] = function()
+	child.lua([[
+		ROOTS = {}
+		LR.gated(function() return true end, function(_, on_dir) on_dir("/r") end)(0, function(root)
+			table.insert(ROOTS, root)
+		end)
+	]])
+	eq(child.lua_get("ROOTS"), { "/r" })
+end
+
+T["gated: failing gate never calls on_dir"] = function()
+	child.lua([[
+		CALLS = 0
+		LR.gated(function() return false end, function(_, on_dir) on_dir("/r") end)(0, function()
+			CALLS = CALLS + 1
+		end)
+	]])
+	eq(child.lua_get("CALLS"), 0)
+end
+
+T["gated: only an exact true passes (0 is truthy in Lua)"] = function()
+	child.lua([[
+		CALLS = 0
+		LR.gated(function() return 0 end, function(_, on_dir) on_dir("/r") end)(0, function()
+			CALLS = CALLS + 1
+		end)
+	]])
+	eq(child.lua_get("CALLS"), 0)
+end
+
+T["gated: gate runs once per session, however many buffers ask"] = function()
+	child.lua([[
+		GATE_RUNS, CALLS = 0, 0
+		local rd = LR.gated(function()
+			GATE_RUNS = GATE_RUNS + 1
+			return true
+		end, function(_, on_dir) on_dir(nil) end)
+		for _ = 1, 3 do
+			rd(0, function() CALLS = CALLS + 1 end)
+		end
+	]])
+	eq(child.lua_get("GATE_RUNS"), 1)
+	eq(child.lua_get("CALLS"), 3)
+end
+
+T["apply_safe_defaults: gate wraps the marker root_dir and is not run at apply time"] = function()
+	child.lua([[
+		MK("proj/.git")
+		GATE_RUNS, OPEN = 0, false
+		vim.lsp.config("zz_marked", { cmd = { "zz" }, root_markers = { ".git" } })
+		LR.apply_safe_defaults({ "zz_marked" }, {
+			zz_marked = function()
+				GATE_RUNS = GATE_RUNS + 1
+				return OPEN
+			end,
+		})
+		RUNS_AT_APPLY = GATE_RUNS
+		OPEN = true
+		vim.lsp.config.zz_marked.root_dir(BUF_AT(HOME .. "/proj/f.lua"), function(root) ROOT = root end)
+	]])
+	eq(child.lua_get("RUNS_AT_APPLY"), 0)
+	eq(child.lua_get("ROOT"), child.lua_get("HOME") .. "/proj")
+end
+
+T["apply_safe_defaults: gating a server without root_markers fails loud"] = function()
+	local ok, err = pcall(
+		child.lua,
+		[[
+		vim.lsp.config("zz_plain", { cmd = { "zz" } })
+		LR.apply_safe_defaults({ "zz_plain" }, { zz_plain = function() return true end })
+	]]
+	)
+	eq(ok, false)
+	eq(tostring(err):find("must declare root_markers", 1, true) ~= nil, true)
+end
+
+T["apply_safe_defaults: ungated server without root_markers gets no root_dir"] = function()
+	child.lua([[
+		vim.lsp.config("zz_bare", { cmd = { "zz" } })
+		LR.apply_safe_defaults({ "zz_bare" })
+	]])
+	eq(child.lua_get("vim.lsp.config.zz_bare.root_dir == nil"), true)
+end
+
+T["apply_safe_defaults: gating a SKIP server fails loud"] = function()
+	local ok, err = pcall(child.lua, [[LR.apply_safe_defaults({ "denols" }, { denols = function() return true end })]])
+	eq(ok, false)
+	eq(tostring(err):find("cannot be gated", 1, true) ~= nil, true)
+end
+
 return T

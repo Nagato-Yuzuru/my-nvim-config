@@ -1,7 +1,7 @@
 -- 语言域：PromQL —— ft + LSP enablement 探测 + 运行时后端配置 + 工具链提示
 --（无插件）。filetype / 注入的分工见 lsp/promql_ls.lua 头注释；parser 在
 -- plugins/treesitter.lua（install plane）；promql-langserver 不在 mason（Go 二进
--- 制），探测与安装提示的实现在 tools/promql_toolchain.lua。
+-- 制），安装提示的实现在 tools/promql_toolchain.lua。
 
 local registry = require("tools.lang_registry")
 registry.register("promql", {
@@ -9,7 +9,7 @@ registry.register("promql", {
 	-- treesitter parser 一个可挂载的 ft。
 	ft = { extension = { promql = "promql" } },
 	-- 缺失时不挂、不刷 client-quit（同 scheme/swift）；装好后重启一次 nvim 生效。
-	lsp = { promql_ls = { probe = function() return require("tools.promql_toolchain").is_installed() end } },
+	lsp = { promql_ls = { probe = "promql-langserver" } },
 })
 
 -- 打开 promql buffer 时，若 promql-langserver 缺失则 notify 安装命令（同 scheme

@@ -1,8 +1,8 @@
 -- Key mappings
 local map = vim.keymap.set
-local opts = { noremap = true, silent = true }
+local opts = { silent = true }
 -- 每条映射都必须带 desc：which-key 的 filter 会把没有 desc 的映射整条丢弃
--- （见 plugins/ui/which-key.lua 的 filter）。这里在共享的 noremap/silent 基底
+-- （见 plugins/ui/which-key.lua 的 filter）。这里在共享的 silent 基底
 -- 上逐条补 desc，而不是复用裸 opts。
 local function o(desc) return vim.tbl_extend("force", opts, { desc = desc }) end
 -- 使用 vim.keymap.set 设置映射
@@ -27,7 +27,7 @@ map("v", "g<C-S-A>", "g<C-x>", o("Decrement sequentially"))
 -- 纯前缀，同 <C-x> chord 层的处理。（IdeaVim 侧 `set notimeout`，回落还要
 -- 多敲一个不构成映射的键才触发，更该关。）
 -- `\` 没有原生 normal 模式命令（vim 留给用户）、两侧也无人占用，由它接手；
--- 因为是 noremap，rhs 的 `,` 走原生语义，不受下面那条 <Nop> 影响。
+-- vim.keymap.set 默认非递归，rhs 的 `,` 走原生语义，不受下面那条 <Nop> 影响。
 -- `;` 正向重复保持原生不动。
 map({ "n", "x", "o" }, "\\", ",", o("Repeat f/t/F/T backwards"))
 map({ "n", "x", "o" }, ",", "<Nop>", o("Disable , (localleader prefix)"))

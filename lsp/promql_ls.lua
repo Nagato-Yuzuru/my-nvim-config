@@ -17,7 +17,7 @@
 -- LSP。
 --
 -- 不在 mason（Go 二进制，go install），故不进 tools/mason_ensure.lua 的 LSP_TOOLS；
--- 由 core/lsp.lua 按 tools/promql_toolchain.is_installed() 探测后 enable。
+-- 二进制在 PATH 上才 enable（probe 注册在 plugins/lang/promql.lua）。
 --
 -- root_dir：本文件**不**声明 root_markers——散 .promql 文件没有有意义的项目根，
 -- 一律走 single-file 模式。lsp_root.apply_safe_defaults 只包装声明了 root_markers
