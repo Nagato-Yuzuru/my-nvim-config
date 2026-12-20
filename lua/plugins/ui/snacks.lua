@@ -350,6 +350,7 @@ local rainbow_palette = {
 	"#56B6C2", -- cyan
 }
 
+-- 自建组名而非直接覆盖 SnacksIndent1..7:Snacks 会自己重绑 SnacksIndent*。
 ---@type string[]
 local rainbow_groups = {}
 for i = 1, #rainbow_palette do
