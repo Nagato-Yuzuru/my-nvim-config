@@ -397,12 +397,17 @@ return {
 				},
 			},
 			-- 超大文件（>1.5MB 或平均行长 >1000）改用 bigfile filetype 打开：不起
-			-- treesitter / LSP，只留传统 syntax，避免卡死。
+			-- treesitter / LSP，只留传统 syntax，避免卡死。不声明 filetypes 的 LSP
+			-- 换 filetype 拦不住，由 tools/lsp_root 的 M.resolve 按 bigfile 拦。
 			bigfile = { enabled = true },
 			-- 光标停在符号上时高亮它的全部引用（LSP documentHighlight），对齐 IDEA 的
 			-- "highlight usages of element at caret"。只开高亮，不绑引用间跳转键：
 			-- 跳转走 gd / gr（见 core/lsp.lua 与 ui/trouble.lua）。
 			words = { enabled = true },
+			-- 评估过、不启用的 Snacks 模块：
+			--   quickfile    headless 启动已在 ~55ms，先渲染文件再加载插件省不出多少
+			--   statuscolumn 会接管 gitsigns / mini.diff / nvim-ufo 共用的那一列的排版
+			--   rename       无需单独启用：explorer 的 rename 动作本来就调 Snacks.rename
 			picker = {
 				enabled = true,
 				-- Replace vim.ui.select with Snacks' picker system-wide.
