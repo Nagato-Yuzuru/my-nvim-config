@@ -571,10 +571,6 @@ nmap <leader>vH <Action>(Vcs.ShowTabbedFileHistory)
 nmap <leader>vz <Action>(ToggleDistractionFreeMode)
 nmap <leader>vF <Action>(ToggleFullScreen)
 nmap <leader>vm <Action>(ActivateBookmarksToolWindow)
-" Asymmetry: <leader>vu on Neovim toggles the builtin :Undotree panel
-" (lua/core/keymaps.lua). IdeaVim has no undo-tree; the nearest IDE feature is
-" Local History, which is file-snapshot based, not an undo graph, so the key
-" is left unbound here.
 " Presentation Assistant ships with the platform, not as a marketplace plugin
 " (com.intellij.platform.ide.impl.presentationAssistant, registered in
 " platform-impl's intellij.platform.ide.impl.actions.xml), so this is a real
@@ -610,6 +606,9 @@ nmap <leader>vk <Action>(TogglePresentationAssistantAction)
 "   vF  → FullScreen          (terminal-multiplexer level, out of nvim scope)
 " nvim-only extras with no IdeaVim equivalent:
 "   vn  → Snacks.notifier.show_history  (lua/plugins/ui/snacks.lua)
+"   vu  → builtin :Undotree panel       (lua/core/keymaps.lua)
+"        IdeaVim has no undo tree; the nearest IDE feature is Local History,
+"        which is file-snapshot based, not an undo graph, so no mirror here.
 "   vM  → toggle code minimap           (lua/plugins/ui/neominimap.lua)
 "        On JetBrains the equivalent is the CodeGlance plugin (or built-in
 "        Settings > Editor > General > Appearance > "Show code lens on the
