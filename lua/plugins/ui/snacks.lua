@@ -334,6 +334,54 @@ end
 -- 别再抄一份(改一处即可)。见 tools/image_render.lua M.doc_fts。
 local doc_fts = require("tools.image_render").doc_fts
 
+-- ============================================================
+-- snacks.indent 的彩虹配色(取代 indent-blankline 的 IblRainbow)。
+-- ============================================================
+-- 缩进线与 scope 共用同一组七色:snacks 的 hl 列表按层级取模循环,
+-- 与 ibl 的取色规则一致。换主题会清空自定义高亮,所以挂 ColorScheme 重设。
+
+local rainbow_palette = {
+	"#E06C75", -- red
+	"#E5C07B", -- yellow
+	"#61AFEF", -- blue
+	"#D19A66", -- orange
+	"#98C379", -- green
+	"#C678DD", -- violet
+	"#56B6C2", -- cyan
+}
+
+-- 自建组名而非直接覆盖 SnacksIndent1..7:Snacks 会自己重绑 SnacksIndent*。
+---@type string[]
+local rainbow_groups = {}
+for i = 1, #rainbow_palette do
+	rainbow_groups[i] = ("IndentRainbow%d"):format(i)
+end
+
+local function set_rainbow_hl()
+	for i, col in ipairs(rainbow_palette) do
+		vim.api.nvim_set_hl(0, rainbow_groups[i], { fg = col })
+	end
+end
+
+-- nvim-ufo 给预览浮窗的正文 buffer 起固定的名字（ufo/preview/floatwin.lua 的
+-- bufferName）；它的 winbar / scrollbar 是另外两个 buffer，名字不同，不会命中。
+---@param buf integer
+---@return boolean
+local function is_ufo_preview(buf) return vim.fs.basename(vim.api.nvim_buf_get_name(buf)) == "UfoPreviewFloatWin" end
+
+-- snacks.indent 默认只要求 buftype == "";ibl 另外排除这些 filetype
+-- (help/lazy/mason 等 buftype 为空或随插件而变,靠 buftype 拦不住)。
+-- bigfile 是 Snacks.bigfile 给超大文件换上的 filetype:它自己不关 indent,
+-- 这里排除,免得在这类文件上算 scope。
+local indent_excluded_fts = {
+	help = true,
+	lazy = true,
+	mason = true,
+	snacks_picker_list = true,
+	trouble = true,
+	bigfile = true,
+}
+
 return {
 	{
 		"folke/snacks.nvim",
@@ -370,6 +418,11 @@ return {
 		-- 触发场景:<leader>tT → neotest → rustaceanvim 调 deprecated 的
 		-- client.request → vim.deprecate → vim.notify shim → 套娃。
 		config = function(_, opts)
+			set_rainbow_hl() -- 先于 setup:indent 启用时高亮组须已存在
+			vim.api.nvim_create_autocmd("ColorScheme", {
+				group = vim.api.nvim_create_augroup("snacks_indent_rainbow", { clear = true }),
+				callback = set_rainbow_hl,
+			})
 			require("snacks").setup(opts)
 			if opts.notifier and opts.notifier.enabled then
 				vim.notify = require("snacks.notifier").notify
@@ -480,6 +533,27 @@ return {
 			},
 			dashboard = { enabled = true }, -- 启动页
 			notifier = { enabled = true },
+			-- 缩进线 + scope,取代 indent-blankline:字符 │、七色彩虹同时用于
+			-- 缩进线与 scope。动画从未是旧方案的一部分,故关闭。
+			indent = {
+				enabled = true,
+				indent = { char = "│", hl = rainbow_groups },
+				scope = { enabled = true, char = "│", underline = false, hl = rainbow_groups },
+				animate = { enabled = false },
+				-- 只画普通文件 buffer（buftype 为空）并补上 filetype 排除，外加一个
+				-- 例外：nvim-ufo 的折叠预览浮窗（<leader>zp）。它是 nofile 的 scratch
+				-- buffer，但内容是原文件的代码，shiftwidth 也由 ufo 从源 buffer 拷过来，
+				-- 缩进线照样对得上。
+				filter = function(buf)
+					if vim.g.snacks_indent == false or vim.b[buf].snacks_indent == false then
+						return false
+					end
+					if vim.bo[buf].buftype == "" then
+						return not indent_excluded_fts[vim.bo[buf].filetype]
+					end
+					return is_ufo_preview(buf)
+				end,
+			},
 			-- 终端内嵌图片渲染:markdown 内联图 + LaTeX 数学 + mermaid + PDF
 			-- + 打开图片文件预览(image.nvim 仅留给 leetcode,见
 			-- lua/plugins/ui/image.lua)。
