@@ -201,14 +201,14 @@ return {
 
 			-- cmdline Emacs/shell 风格导航
 			local map = vim.keymap.set
-			map("c", "<C-a>", "<Home>")
-			map("c", "<C-b>", "<Left>")
-			map("c", "<M-b>", "<S-Left>")
-			map("c", "<M-f>", "<S-Right>")
+			map("c", "<C-a>", "<Home>", { desc = "Cmdline: start of line" })
+			map("c", "<C-b>", "<Left>", { desc = "Cmdline: char left" })
+			map("c", "<M-b>", "<S-Left>", { desc = "Cmdline: word left" })
+			map("c", "<M-f>", "<S-Right>", { desc = "Cmdline: word right" })
 			map("c", "<C-k>", function()
 				local col = vim.fn.getcmdpos()
 				vim.fn.setcmdline(vim.fn.getcmdline():sub(1, col - 1))
-			end)
+			end, { desc = "Cmdline: kill to end of line" })
 		end,
 	},
 }

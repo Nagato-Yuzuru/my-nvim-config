@@ -25,10 +25,9 @@ return {
 	filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" },
 	root_dir = function(bufnr, on_dir)
 		-- 项目根 = 最近的 package-manager lockfile（原生口从这里就能覆盖 monorepo 与
-		-- 单包工程）；0.11.3+ 用嵌套表让 lockfile 与 .git 同级优先。
-		local root_markers = { "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock" }
-		root_markers = vim.fn.has("nvim-0.11.3") == 1 and { root_markers, { ".git" } }
-			or vim.list_extend(root_markers, { ".git" })
+		-- 单包工程）；嵌套表让 lockfile 与 .git 同级优先。
+		local root_markers =
+			{ { "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock" }, { ".git" } }
 
 		local deno_root = vim.fs.root(bufnr, { "deno.json", "deno.jsonc" })
 		local deno_lock_root = vim.fs.root(bufnr, { "deno.lock" })

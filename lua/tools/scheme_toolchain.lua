@@ -132,7 +132,7 @@ local TOOLS_BY_FT = {
 }
 
 -- 给 plugins/lang/scheme.lua 注册的 LSP 探测用：后端不可用时 server 不启动，
--- 避免 racket_langserver / steel_language_server 启动失败刷屏。
+-- 避免 racket_langserver 启动失败刷屏。
 ---@param name string TOOLS 表中的 display name
 ---@return boolean
 function M.is_installed(name)

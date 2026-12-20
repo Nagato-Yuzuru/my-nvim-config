@@ -24,21 +24,19 @@
 -- 里——和 mdformat 同一个地方，避免 scheme 这边再去 patch conform.formatters。
 
 -- LSP enablement：三个 Scheme 系 server 不在 mason（装法见 tools/scheme_toolchain
--- 的提示），按工具链探测决定是否启动——后端不在时不挂，避免刷 "Client X quit
--- with exit code 1"。探测是函数，推迟到 server 第一次要启动时才跑、每个 session
--- 只跑一次（见 lang_registry 的 LangLspSpec.probe），所以装好后重启一次 nvim
--- 生效。工具链**清单**仍归 scheme_toolchain 所有。
+-- 的提示），按探测决定是否启动——后端不在时不挂，避免刷 "Client X quit with
+-- exit code 1"。guile / steel 的后端是 PATH 上的二进制，启动期 executable() 探测
+-- 即可。racket-langserver 是 Racket 库，要 fork `raco pkg show` 才查得到，所以
+-- 用函数探测：推迟到 server 第一次要启动时才跑、每个 session 只跑一次（见
+-- lang_registry 的 LangLspSpec.probe）。两种都是装好后重启一次 nvim 生效。
+-- 工具链**清单**仍归 scheme_toolchain 所有。
 require("tools.lang_registry").register("scheme", {
 	lsp = {
 		racket_langserver = {
 			probe = function() return require("tools.scheme_toolchain").is_installed("racket-langserver (raco pkg)") end,
 		},
-		guile_lsp_server = {
-			probe = function() return require("tools.scheme_toolchain").is_installed("guile-lsp-server") end,
-		},
-		steel_language_server = {
-			probe = function() return require("tools.scheme_toolchain").is_installed("steel-language-server") end,
-		},
+		guile_lsp_server = { probe = "guile-lsp-server" },
+		steel_language_server = { probe = "steel-language-server" },
 	},
 })
 

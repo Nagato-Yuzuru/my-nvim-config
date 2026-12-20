@@ -210,16 +210,16 @@ T["apply_safe_defaults: gate wraps the marker root_dir and is not run at apply t
 	eq(child.lua_get("ROOT"), child.lua_get("HOME") .. "/proj")
 end
 
-T["apply_safe_defaults: gated server without root_markers starts single-file, cmd untouched"] = function()
-	child.lua([[
+T["apply_safe_defaults: gating a server without root_markers fails loud"] = function()
+	local ok, err = pcall(
+		child.lua,
+		[[
 		vim.lsp.config("zz_plain", { cmd = { "zz" } })
 		LR.apply_safe_defaults({ "zz_plain" }, { zz_plain = function() return true end })
-		CALLS, ARG = 0, "sentinel"
-		vim.lsp.config.zz_plain.root_dir(0, function(root) CALLS, ARG = CALLS + 1, root end)
-	]])
-	eq(child.lua_get("CALLS"), 1)
-	eq(child.lua_get("ARG == nil"), true)
-	eq(child.lua_get("vim.lsp.config.zz_plain.cmd"), { "zz" })
+	]]
+	)
+	eq(ok, false)
+	eq(tostring(err):find("must declare root_markers", 1, true) ~= nil, true)
 end
 
 T["apply_safe_defaults: ungated server without root_markers gets no root_dir"] = function()

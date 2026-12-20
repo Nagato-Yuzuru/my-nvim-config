@@ -152,9 +152,8 @@ end
 --   * 否则用 lsp/<name>.lua 里声明的 root_markers 强制生成 root_dir，覆盖
 --     文件里可能存在的"fallback 到 file dirname"那种会爬 $HOME 的写法；
 --     cmd 也包成 cmd_with_safe_cwd 截断 server 自己的 cwd-fallback。
---   * gates 里有名字的 server，生成的 root_dir 再包一层 M.gated。没声明
---     root_markers 的 server 本来不拿 root_dir（一律 single-file），有闸门时
---     拿一个只做放行的：通过即 on_dir(nil)，与不设 root_dir 等价。
+--   * gates 里有名字的 server，生成的 root_dir 再包一层 M.gated。闸门只能包
+--     在生成的 root_dir 外面，所以带闸门的 server 必须声明 root_markers。
 -- 调用时机：在 vim.lsp.enable() 之前，所有 lsp/*.lua 已被 framework 解析过。
 --
 -- 设计取舍：强制覆盖（force-replace）比"只在 root_dir 缺失时注入"更鲁棒——
@@ -173,17 +172,15 @@ function M.apply_safe_defaults(names, gates)
 			assert(not gate, ("lsp_root: %s owns its root_dir (SKIP) and cannot be gated"):format(name))
 		else
 			local cfg = vim.lsp.config[name]
-			assert(cfg or not gate, ("lsp_root: gated server %s has no lsp config"):format(name))
 			local patch = {}
 			if cfg and cfg.root_markers then
 				patch.root_dir = M.root_dir(cfg.root_markers, UNNAMED_CWD[name])
 				if type(cfg.cmd) == "table" then
 					patch.cmd = M.cmd_with_safe_cwd(cfg.cmd)
 				end
-			elseif gate then
-				patch.root_dir = function(_, on_dir) on_dir(nil) end
 			end
 			if gate then
+				assert(patch.root_dir, ("lsp_root: gated server %s must declare root_markers"):format(name))
 				patch.root_dir = M.gated(gate, patch.root_dir)
 			end
 			if next(patch) then

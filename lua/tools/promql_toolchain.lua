@@ -12,8 +12,8 @@
 -- nvim 启动时偷偷跑，所以本模块**只**探测 + 提示，不安装。
 --
 -- 触发（都在语言域 plugins/lang/promql.lua）：
---   * lang_registry 的 probe 调 is_installed()——二进制不在就不 enable promql_ls，
---     避免 client 起来又 "quit with exit code 1"。
+--   * lang_registry 的 probe 按二进制名探测（不经本模块）——不在 PATH 就不
+--     enable promql_ls，避免 client 起来又 "quit with exit code 1"。
 --   * 打开 promql buffer 时 check_for_ft("promql") notify 一次安装命令。
 -- NO_AUTO_INSTALL 时短路。
 
