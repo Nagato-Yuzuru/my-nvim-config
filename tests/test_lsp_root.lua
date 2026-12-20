@@ -70,6 +70,17 @@ T["conjure-log buffer is skipped entirely (nil)"] = function()
 	eq(child.lua_get([[RESOLVE("proj/conjure-log-42.rkt") == nil]]), true)
 end
 
+T["bigfile buffer is skipped entirely (nil), same path resolves otherwise"] = function()
+	child.lua([[
+		MK("proj/.git")
+		BUF = BUF_AT(HOME .. "/proj/huge.txt")
+		BEFORE = LR.resolve(BUF, { ".git" })
+		vim.bo[BUF].filetype = "bigfile"
+	]])
+	eq(child.lua_get("BEFORE"), child.lua_get("HOME") .. "/proj")
+	eq(child.lua_get([[LR.resolve(BUF, { ".git" }) == nil]]), true)
+end
+
 T["unnamed buffer: default is skip (nil)"] = function()
 	child.lua([[vim.cmd.enew()]])
 	eq(child.lua_get([[LR.resolve(vim.api.nvim_get_current_buf(), { ".git" }) == nil]]), true)

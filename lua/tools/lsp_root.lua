@@ -54,6 +54,11 @@ function M.resolve(bufnr, markers, unnamed_cwd)
 	if bufname:find("conjure%-log%-") then
 		return nil
 	end
+	-- Snacks.bigfile 给超大文件换上 bigfile filetype，本意是不起 LSP；但不声明
+	-- filetypes 的 server（typos_lsp）对任何 filetype 都挂，换 filetype 拦不住它。
+	if vim.bo[bufnr].filetype == "bigfile" then
+		return nil
+	end
 	local dir
 	if bufname == "" then
 		-- 默认无名 buffer 跳过（没路径无从定位 root）。ty 例外：scratch python
