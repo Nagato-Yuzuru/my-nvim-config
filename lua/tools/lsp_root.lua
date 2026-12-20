@@ -132,6 +132,8 @@ local UNNAMED_CWD = { ty = true }
 -- 给 root_dir 加一道闸门：gate 返回 true 才继续解析 root，否则不调 on_dir——
 -- client 不启动，也不报错。gate 整个 session 只跑一次（它可能 fork 子进程），
 -- 所以后端装好后要重启 nvim 才生效。
+-- 不用 FileType 回调延迟 vim.lsp.enable：enable 会跑 :doautoall FileType，
+-- 重跑所有已加载 buffer 的 modeline 并撤销 :lsp disable。
 ---@param gate fun():boolean
 ---@param root_dir fun(bufnr: integer, on_dir: fun(root?: string))
 ---@return fun(bufnr: integer, on_dir: fun(root?: string))
