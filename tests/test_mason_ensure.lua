@@ -75,6 +75,22 @@ T["working PATH bin wins over mason, no install"] = function()
 	eq(exepath_rel(), "/path/buf")
 end
 
+T["probe verdict: only a probe that ran to the end and failed is broken"] = function()
+	local function passed(res) return child.lua_get([[require("tools.mason_ensure").probe_passed(...)]], { res }) end
+	eq(passed({ code = 0, signal = 0 }), true)
+	eq(passed({ code = 1, signal = 0 }), false)
+	-- vim.system 的超时：124 + 它用来杀进程的信号（TERM，不肯退再 KILL）
+	eq(passed({ code = 124, signal = 15 }), true)
+	eq(passed({ code = 124, signal = 9 }), true)
+	-- 进程自己退出 124 不是超时
+	eq(passed({ code = 124, signal = 0 }), false)
+end
+
+T["probe verdict: a real vim.system timeout passes"] = function()
+	-- 上面那组数值是照 vim.system 的超时约定写的；这里拿一次真超时核对该约定
+	eq(child.lua_get([[require("tools.mason_ensure").probe_passed(vim.system({ "/bin/sleep", "30" }):wait(20))]]), true)
+end
+
 T["stale override is dropped once the PATH bin works again"] = function()
 	setup_sandbox(1)
 	ensure_proto()
