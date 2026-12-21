@@ -985,6 +985,12 @@ vnoremap K :move '<-2<CR>gv=gv
 
 nmap ]d <Action>(GotoNextError)
 nmap [d <Action>(GotoPreviousError)
+" ]q / [q step through results, the way nvim steps the open Trouble list (gr
+" references, etc.) and falls back to quickfix (lua/plugins/ui/trouble.lua).
+" NextOccurence/PreviousOccurence (IDE spelling) walk the active results tool
+" window: Find Usages, Find in Files, TODO.
+nmap ]q <Action>(NextOccurence)
+nmap [q <Action>(PreviousOccurence)
 
 " ===== Syntax-aware navigation & editing =====
 " Mirrors lua/plugins/edit/textobjects.lua (nvim-treesitter-textobjects on the
