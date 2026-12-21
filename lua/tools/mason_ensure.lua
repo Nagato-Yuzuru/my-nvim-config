@@ -12,7 +12,7 @@
 ---@field mason string mason-registry package name
 ---@field external_owner? string when set, vim.lsp.enable will NOT auto-start this server (a non-vim plugin owns its lifecycle)
 ---@field filetypes? string[] required on external_owner entries: they have no lsp/<server>.lua to read filetypes from, and the install tier is derived from filetypes
----@field verify_cmd? string[] optional liveness probe (e.g. `--version`); if it exits non-zero the bin is treated as missing: mason installs it and the bin name is routed to the mason copy via an override dir at the front of PATH. Needed for rustup proxies that exist on PATH but fail at exec when the matching toolchain component isn't installed.
+---@field verify_cmd? string[] optional liveness probe (e.g. `--version`); if it exits non-zero the bin is treated as missing (a probe that times out is not a failure): mason installs it and the bin name is routed to the mason copy via an override dir at the front of PATH. Needed for rustup proxies that exist on PATH but fail at exec when the matching toolchain component isn't installed.
 
 ---@class MasonTool
 ---@field bin string PATH-probe binary name
@@ -22,8 +22,26 @@
 ---@return boolean
 local function has_exec(bin) return vim.fn.executable(bin) == 1 end
 
--- Run a liveness probe and report whether it exited 0. Output discarded.
--- Used to distinguish a working bin from a broken rustup-proxy symlink.
+-- 探测最多阻塞这么久（它在启动路径上同步跑）。
+local PROBE_TIMEOUT_MS = 2000
+
+-- Verdict on a finished liveness probe. Only a probe that ran to the end and
+-- failed counts as broken: that is what a rustup-proxy symlink without its
+-- component, or an empty mise shim, does, and both do it at once.
+-- A probe still running at the deadline says nothing about the bin, so it passes.
+-- macOS can hold the first exec of a new or just-upgraded executable for ~3s
+-- while syspolicyd assesses it; reading that as "broken" would install a mason
+-- copy over a working bin.
+---@param res vim.SystemCompleted
+---@return boolean
+local function probe_passed(res)
+	-- vim.system reports its own timeout as code 124 plus the signal it killed
+	-- with; a process that exits 124 by itself has signal 0.
+	local timed_out = res.code == 124 and res.signal ~= 0
+	return timed_out or res.code == 0
+end
+
+-- Run a liveness probe. Output discarded.
 ---@param cmd string[]
 ---@return boolean
 local function probe_ok(cmd)
@@ -31,7 +49,7 @@ local function probe_ok(cmd)
 	if not ok then
 		return false
 	end
-	return handle:wait(2000).code == 0
+	return probe_passed(handle:wait(PROBE_TIMEOUT_MS))
 end
 
 -- 覆盖目录：只放 verify_cmd 探测失败的 bin → mason/bin/<bin> 软链，排在 PATH 最前。
@@ -337,6 +355,8 @@ local function tools_for_fts(fts)
 end
 
 local M = {}
+
+M.probe_passed = probe_passed -- 导出供 tests/test_mason_ensure.lua 直接喂结果，不必真等超时
 
 -- 把覆盖目录放到 PATH 最前（mason setup 之后调用；幂等）
 function M.setup_path()
