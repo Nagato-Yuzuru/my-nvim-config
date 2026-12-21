@@ -4,6 +4,31 @@ return {
 	-- （如 todo-comments 的 :TodoTrouble 走 :Trouble todo）在 trouble
 	-- 还没加载时撞 E492。keys 触发器只覆盖具体快捷键，不覆盖命令调用。
 	cmd = "Trouble",
+	-- ]q / [q: step the open Trouble list (gr references, diagnostics, todos)
+	-- and jump to the item; with no Trouble view open, fall back to the
+	-- builtin :cnext / :cprevious. gr feeds Trouble, never the quickfix list,
+	-- so plain :cnext would walk whatever stale list an earlier gd left there.
+	-- Set in `init`, not `keys`, so pressing ]q does not load Trouble on its own:
+	-- if the plugin is not loaded, no view can be open.
+	init = function()
+		local function step(trouble_action, qf_cmd)
+			return function()
+				if package.loaded["trouble"] and require("trouble").is_open() then
+					-- focus = false: Trouble.open (behind every action) would otherwise
+					-- pull focus back into the list after the jump (opts.focus = true).
+					require("trouble")[trouble_action]({ skip_groups = true, jump = true, focus = false })
+					return
+				end
+				local ok, err = pcall(vim.api.nvim_cmd, { cmd = qf_cmd, count = vim.v.count1 }, {})
+				if not ok then
+					-- Same output as the builtin mapping: the bare E-message, no stack trace.
+					vim.api.nvim_echo({ { tostring(err):match("E%d+:.*") or tostring(err) } }, true, { err = true })
+				end
+			end
+		end
+		vim.keymap.set("n", "]q", step("next", "cnext"), { desc = "Next Trouble/Quickfix Item" })
+		vim.keymap.set("n", "[q", step("prev", "cprevious"), { desc = "Prev Trouble/Quickfix Item" })
+	end,
 	opts = {
 		focus = true,
 		follow = false, -- 不自动跟随光标跳转，需手动确认（<cr> / l）
