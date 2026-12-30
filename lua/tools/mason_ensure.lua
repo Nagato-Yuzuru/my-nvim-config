@@ -241,7 +241,7 @@ local LINTERS_BY_FT = {
 	-- 匹配）。provider ruleset 需项目里 .tflint.hcl + 手动 `tflint --init`；基础规则免配。
 	terraform = { "tflint" },
 	-- yamllint 跑风格/缩进/重复 key 检查；schema 校验由 yamlls 负责。
-	-- GitHub Actions 文件的 jactionlint 不在这里：非 Mason 工具，且只对特定路径
+	-- GitHub Actions 文件的 arbitre 不在这里：非 Mason 工具，且只对特定路径
 	-- 有意义，由 plugins/lint/nvim-lint.lua 按路径触发。
 	yaml = { "yamllint" },
 	-- swiftlint 由 mise 提供（不在 TOOL_MAP，不走 Mason）；activation 由

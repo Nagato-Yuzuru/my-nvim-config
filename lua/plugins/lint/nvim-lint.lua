@@ -104,16 +104,16 @@ return {
 				go = "go.mod",
 			}
 
-			-- jactionlint 只对 GitHub Actions 文件有意义；对普通 YAML 会误报（schema
-			-- 对不上）。路径触发而非 LINTERS_BY_FT（定义与路径判定见 tools/jactionlint.lua）。
-			local jactionlint = require("tools.jactionlint")
-			lint.linters.jactionlint = jactionlint.linter
+			-- arbitre 只对 GitHub Actions 文件有意义；对普通 YAML 会误报（schema
+			-- 对不上）。路径触发而非 LINTERS_BY_FT（定义与路径判定见 tools/arbitre.lua）。
+			local arbitre = require("tools.arbitre")
+			lint.linters.arbitre = arbitre.linter
 			local deadnix = require("tools.deadnix")
 			lint.linters.deadnix = deadnix.linter
 			-- ft 不限死 "yaml"：有些设置会把 workflow 文件识别为 yaml.xxx
 			-- 复合 ft；路径判定已经收敛到正确文件，ft 只需要是 yaml 开头即可。
 			local function is_yaml_ft(ft) return ft == "yaml" or vim.startswith(ft or "", "yaml.") end
-			-- pint（cloudflare/pint）：Prometheus 规则文件 linter。同 jactionlint——只对
+			-- pint（cloudflare/pint）：Prometheus 规则文件 linter。同 arbitre——只对
 			-- "看起来是规则文件"的 yaml 有意义（groups: + expr:），对普通 yaml 会误报，
 			-- 故内容嗅探门控而非 LINTERS_BY_FT，首次命中时按需 Mason 安装（包名/二进制
 			-- 皆 prometheus-pint 的撞名规避见 tools/mason_ensure.lua 的 TOOL_MAP）。
@@ -199,18 +199,18 @@ return {
 			-- 与 per-buffer 谓词门控不是同一形状，硬塞进来是伪对称。
 			local conditional_linters = {
 				{
-					command = "JactionlintRun",
-					label = "jactionlint",
-					linter = "jactionlint",
-					bin = jactionlint.BIN,
-					desc = "Run jactionlint on current buffer (if it's a GitHub Actions file)",
+					command = "ArbitreRun",
+					label = "arbitre",
+					linter = "arbitre",
+					bin = arbitre.BIN,
+					desc = "Run arbitre on current buffer (if it's a GitHub Actions file)",
 					on_missing = function()
 						if vim.env.NO_AUTO_INSTALL == "1" then
 							return
 						end
 						vim.notify(
-							"[jactionlint] not found — GitHub Actions lint disabled.\nInstall:\n  "
-								.. jactionlint.INSTALL_HINT,
+							"[arbitre] not found — GitHub Actions lint disabled.\nInstall:\n  "
+								.. arbitre.INSTALL_HINT,
 							vim.log.levels.WARN
 						)
 					end,
@@ -218,7 +218,7 @@ return {
 						if not is_yaml_ft(vim.bo[bufnr].filetype) then
 							return false, "not a yaml buffer"
 						end
-						if not jactionlint.is_target(vim.api.nvim_buf_get_name(bufnr)) then
+						if not arbitre.is_target(vim.api.nvim_buf_get_name(bufnr)) then
 							return false, "not a GitHub Actions file (workflow / action.yml / dependabot.yml)"
 						end
 						return true, "gate passed"
@@ -306,7 +306,7 @@ return {
 				end,
 			})
 
-			-- 手动触发命令（调试/强制跑一次用），由描述符生成：:JactionlintRun / :PintRun / :DeadnixRun
+			-- 手动触发命令（调试/强制跑一次用），由描述符生成：:ArbitreRun / :PintRun / :DeadnixRun
 			for _, entry in ipairs(conditional_linters) do
 				vim.api.nvim_create_user_command(entry.command, function()
 					local ok, reason = run_conditional(entry, 0)
