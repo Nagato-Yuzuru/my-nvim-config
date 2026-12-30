@@ -125,7 +125,7 @@ T["daily tier installs daily-language toolchains only"] = function()
 	}) do
 		eq(vim.tbl_contains(got, pkg), true)
 	end
-	for _, pkg in ipairs({ "zls", "clangd", "rust-analyzer", "tinymist", "typstyle", "buf" }) do
+	for _, pkg in ipairs({ "zls", "clangd", "rust-analyzer", "tinymist", "typstyle", "buf", "statix" }) do
 		eq(vim.tbl_contains(got, pkg), false)
 	end
 end
@@ -135,6 +135,12 @@ T["on-demand LSP installs on first open and re-attaches"] = function()
 	child.lua([[require("tools.mason_ensure").ensure_for_ft("zig")]])
 	eq(installed(), { "zls" })
 	eq(child.lua_get([[_G.enabled]]), { "zls" })
+end
+
+T["opening nix installs only the static linter"] = function()
+	setup_sandbox(0)
+	child.lua([[require("tools.mason_ensure").ensure_for_ft("nix")]])
+	eq(installed(), { "statix" })
 end
 
 T["daily LSPs are not re-probed on FileType"] = function()

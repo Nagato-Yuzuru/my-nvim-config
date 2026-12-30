@@ -88,6 +88,7 @@ return {
 			--   rustfmt 跟 rustup component；zigfmt 随 zig；swiftformat 由 mise 提供
 			--  （aqua backend，钉进 mise.toml——Swift 系无可靠预编译包，不走 Mason）；
 			--   meson 随 mise（缺失时 lsp_fallback 到 mesonlsp 内嵌的 formatter）；
+			--   nixfmt 走 brew（Mason 只有 linux_x64 的二进制）；
 			--   raco_fmt / schemat 装法见下方 formatters 声明与 scheme_toolchain 提示。
 			-- conform 一律从 PATH 找，缺失时静默跳过。
 			local formatters_by_ft = {
@@ -116,6 +117,7 @@ return {
 				racket = { "raco_fmt" },
 				scheme = { "schemat" },
 				meson = { "meson" },
+				nix = { "nixfmt" },
 			}
 
 			conform.setup(vim.tbl_deep_extend("force", {

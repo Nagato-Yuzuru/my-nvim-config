@@ -108,6 +108,8 @@ return {
 			-- 对不上）。路径触发而非 LINTERS_BY_FT（定义与路径判定见 tools/jactionlint.lua）。
 			local jactionlint = require("tools.jactionlint")
 			lint.linters.jactionlint = jactionlint.linter
+			local deadnix = require("tools.deadnix")
+			lint.linters.deadnix = deadnix.linter
 			-- ft 不限死 "yaml"：有些设置会把 workflow 文件识别为 yaml.xxx
 			-- 复合 ft；路径判定已经收敛到正确文件，ft 只需要是 yaml 开头即可。
 			local function is_yaml_ft(ft) return ft == "yaml" or vim.startswith(ft or "", "yaml.") end
@@ -245,6 +247,32 @@ return {
 						return true, "gate passed"
 					end,
 				},
+				{
+					command = "DeadnixRun",
+					label = "deadnix",
+					linter = "deadnix",
+					bin = deadnix.BIN,
+					desc = "Run deadnix on current buffer (if it's a Nix file)",
+					on_missing = function()
+						if vim.env.NO_AUTO_INSTALL == "1" then
+							return
+						end
+						vim.notify(
+							"[deadnix] not found — unused-code lint disabled.\nInstall:\n  " .. deadnix.INSTALL_HINT,
+							vim.log.levels.WARN
+						)
+					end,
+					gate = function(bufnr)
+						if vim.bo[bufnr].filetype ~= "nix" then
+							return false, "not a nix buffer"
+						end
+						-- 读磁盘文件，modified 时跳过（同 pint）
+						if vim.bo[bufnr].modified then
+							return false, "buffer has unsaved changes (deadnix lints the file on disk)"
+						end
+						return true, "gate passed"
+					end,
+				},
 			}
 
 			---@param entry table conditional_linters 条目
@@ -278,7 +306,7 @@ return {
 				end,
 			})
 
-			-- 手动触发命令（调试/强制跑一次用），由描述符生成：:JactionlintRun / :PintRun
+			-- 手动触发命令（调试/强制跑一次用），由描述符生成：:JactionlintRun / :PintRun / :DeadnixRun
 			for _, entry in ipairs(conditional_linters) do
 				vim.api.nvim_create_user_command(entry.command, function()
 					local ok, reason = run_conditional(entry, 0)
