@@ -193,6 +193,8 @@ local TOOL_MAP = {
 	-- nvim-lint.lua，首次命中时经 ensure_tool 兜底安装。
 	prometheus_pint = { bin = "prometheus-pint", mason = "prometheus-pint" },
 	selene = { bin = "selene", mason = "selene" },
+	-- mason 走 cargo 源码构建；brew 有预编译包，在 PATH 上则优先
+	statix = { bin = "statix", mason = "statix" },
 }
 
 -- 非 LSP 工具的**安装意图**（纯 install plane 事实）：打开某 ft 时 Mason 要兜底装上
@@ -247,6 +249,8 @@ local LINTERS_BY_FT = {
 	-- 刷 uv.spawn ERROR。装：mise use aqua:realm/SwiftLint
 	swift = { "swiftlint" },
 	lua = { "selene" },
+	-- deadnix 不在这里：非 Mason 工具且只读磁盘，由 plugins/lint/nvim-lint.lua 门控。
+	nix = { "statix" },
 }
 
 -- 日常档（用户决策 2026-09-30，按语言分档）：这些 ft 的 LSP / formatter / linter 在
